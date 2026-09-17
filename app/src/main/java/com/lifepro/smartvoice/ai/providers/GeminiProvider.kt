@@ -58,17 +58,24 @@ Câu nói: "$text"
 Ngôn ngữ: ${context.language}, mạng: ${if (context.networkAvailable) "có" else "không"}
 
 Chỉ dùng các action sau:
-- OPEN_APP (cần appId: youtube/googleMaps/vietmapLive/gofa/settings)
-- SEARCH_YOUTUBE (cần query)
+- OPEN_APP (cần appId: youtube/googleMaps/vietmapLive/gofa/chrome/netflix/zingMp3/vtvGo/fptPlay/spotify/settings)
+- SEARCH_YOUTUBE (cần query, ví dụ "mở nhạc Sơn Tùng trên youtube" -> query "Sơn Tùng")
 - SEARCH_GOOGLE (cần query)
-- NAVIGATE (cần destination, có thể kèm appId: googleMaps/vietmapLive/gofa)
-- SEARCH_PLACE (cần category, location mặc định "current", ví dụ "phở", "cây xăng", "trạm sạc VinFast")
-- PLAY_MEDIA, PAUSE_MEDIA, NEXT_MEDIA, PREVIOUS_MEDIA, VOLUME_UP, VOLUME_DOWN, MUTE, HOME, BACK, OPEN_SETTINGS
+- NAVIGATE (cần destination, có thể kèm appId: googleMaps/vietmapLive/gofa; bắt cả "đi đến/đi tới/cho tôi dẫn đường")
+- SEARCH_PLACE (cần category, location mặc định "current", ví dụ "phở", "cây xăng")
+- PLAY_MEDIA, PAUSE_MEDIA, NEXT_MEDIA, PREVIOUS_MEDIA
+- VOLUME_UP, VOLUME_DOWN, VOLUME_MAX, VOLUME_MIN, MUTE
+- BRIGHTNESS_UP, BRIGHTNESS_DOWN, BRIGHTNESS_MAX, BRIGHTNESS_MIN
+- HOME, BACK, OPEN_SETTINGS, OPEN_WIFI_SETTINGS, OPEN_BLUETOOTH_SETTINGS, OPEN_SOUND_SETTINGS, OPEN_DISPLAY_SETTINGS, OPEN_APP_SETTINGS
 - UNKNOWN (khi không hiểu)
 
 Ví dụ:
 "Tìm quán phở gần đây" -> {"action":"SEARCH_PLACE","category":"phở","location":"current"}
 "Dẫn đường đến Hồ Gươm" -> {"action":"NAVIGATE","destination":"Hồ Gươm"}
+"Mở nhạc Sơn Tùng bằng youtube" -> {"action":"SEARCH_YOUTUBE","query":"Sơn Tùng"}
+"Đi đến sân bay Nội Bài" -> {"action":"NAVIGATE","destination":"sân bay Nội Bài"}
+"Mở FPT Play" -> {"action":"OPEN_APP","appId":"fptPlay"}
+"Mở wifi" -> {"action":"OPEN_WIFI_SETTINGS"}
 Chỉ trả JSON một dòng.
 """.trimIndent()
 

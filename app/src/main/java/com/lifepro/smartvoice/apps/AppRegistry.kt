@@ -9,9 +9,13 @@ object AppRegistry {
         AppDefinition("googleMaps", "Google Maps", "com.google.android.apps.maps", supportsNavigation = true, supportsSearch = true),
         AppDefinition("vietmapLive", "Vietmap Live", "com.vietmap.live", supportsNavigation = true, supportsSearch = true),
         AppDefinition("gofa", "GOFA", "com.gofa.app", supportsNavigation = true, supportsSearch = true),
-        AppDefinition("settings", "Cài đặt", "com.android.settings"),
         AppDefinition("chrome", "Chrome", "com.android.chrome", supportsSearch = true),
+        AppDefinition("netflix", "Netflix", "com.netflix.ninja", supportsSearch = false),
+        AppDefinition("zingMp3", "Zing MP3", "com.zing.mp3", supportsSearch = true),
+        AppDefinition("vtvGo", "VTV Go", "vn.com.vtv.vtvgo", supportsSearch = true),
+        AppDefinition("fptPlay", "FPT Play", "vn.fpt.play", supportsSearch = true),
         AppDefinition("spotify", "Spotify", "com.spotify.music", supportsSearch = true),
+        AppDefinition("settings", "Cài đặt", "com.android.settings"),
     )
 
     private val byId = all.associateBy { it.id }
@@ -21,7 +25,6 @@ object AppRegistry {
     fun findNavigationApp(preferredId: String?): AppDefinition? {
         if (preferredId != null) {
             byId[preferredId]?.takeIf { it.supportsNavigation }?.let { return it }
-            // alias
             when (preferredId.lowercase()) {
                 "vietmap", "vietmap live" -> return byId["vietmapLive"]
                 "google maps", "maps", "bản đồ", "google map" -> return byId["googleMaps"]
@@ -43,6 +46,23 @@ object AppRegistry {
             "gofa" -> "gofa"
             "google maps", "google map", "maps", "bản đồ", "googlemaps" -> "googleMaps"
             else -> byId[raw]?.id
+        }
+    }
+
+    fun resolveOpenAppId(rawName: String): String? {
+        return when (rawName.lowercase().trim()) {
+            "youtube", "you tube" -> "youtube"
+            "google maps", "google map", "maps", "bản đồ", "map" -> "googleMaps"
+            "vietmap", "vietmap live", "vietmaplive" -> "vietmapLive"
+            "gofa" -> "gofa"
+            "chrome", "trình duyệt", "google chrome" -> "chrome"
+            "netflix" -> "netflix"
+            "zing mp3", "zing", "zingmp3", "mp3" -> "zingMp3"
+            "vtv go", "vtvgo", "vtv" -> "vtvGo"
+            "fpt play", "fptplay", "fpt" -> "fptPlay"
+            "spotify" -> "spotify"
+            "cài đặt", "cai dat", "settings" -> "settings"
+            else -> null
         }
     }
 }

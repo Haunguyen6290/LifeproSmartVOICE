@@ -29,9 +29,58 @@ class RuleEngineTest {
         assertEquals(VoiceIntent.SearchYoutube("Trịnh Công Sơn"), rule.parse("tìm Trịnh Công Sơn trên youtube"))
     }
 
+    @Test fun searchYoutube_openMusicVariants() {
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở nhạc Sơn Tùng trên youtube"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở nhạc Sơn Tùng bằng youtube"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở nhạc Sơn Tùng với youtube"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("bật nhạc Sơn Tùng qua youtube"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở nhạc Sơn Tùng"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở youtube tìm Sơn Tùng"))
+    }
+
+    @Test fun openApp_newApps() {
+        assertEquals(VoiceIntent.OpenApp("chrome"), rule.parse("mở chrome"))
+        assertEquals(VoiceIntent.OpenApp("chrome"), rule.parse("mở trình duyệt"))
+        assertEquals(VoiceIntent.OpenApp("netflix"), rule.parse("mở netflix"))
+        assertEquals(VoiceIntent.OpenApp("netflix"), rule.parse("bật netflix"))
+        assertEquals(VoiceIntent.OpenApp("zingMp3"), rule.parse("mở zing mp3"))
+        assertEquals(VoiceIntent.OpenApp("vtvGo"), rule.parse("mở vtv go"))
+        assertEquals(VoiceIntent.OpenApp("fptPlay"), rule.parse("mở fpt play"))
+        assertEquals(VoiceIntent.OpenApp("fptPlay"), rule.parse("vào fpt play"))
+    }
+
+    @Test fun settingsSubScreens() {
+        assertEquals(VoiceIntent.OpenWifiSettings, rule.parse("mở wifi"))
+        assertEquals(VoiceIntent.OpenWifiSettings, rule.parse("cài đặt wifi"))
+        assertEquals(VoiceIntent.OpenBluetoothSettings, rule.parse("mở bluetooth"))
+        assertEquals(VoiceIntent.OpenSoundSettings, rule.parse("mở cài đặt âm thanh"))
+        assertEquals(VoiceIntent.OpenDisplaySettings, rule.parse("mở cài đặt màn hình"))
+        assertEquals(VoiceIntent.OpenAppSettings, rule.parse("mở cài đặt ứng dụng"))
+    }
+
+    @Test fun volumeExtended() {
+        assertEquals(VoiceIntent.VolumeUp, rule.parse("tăng âm lượng"))
+        assertEquals(VoiceIntent.VolumeMax, rule.parse("âm lượng tối đa"))
+        assertEquals(VoiceIntent.VolumeMin, rule.parse("âm lượng nhỏ nhất"))
+    }
+
+    @Test fun brightness() {
+        assertEquals(VoiceIntent.BrightnessUp, rule.parse("tăng độ sáng"))
+        assertEquals(VoiceIntent.BrightnessDown, rule.parse("giảm độ sáng"))
+        assertEquals(VoiceIntent.BrightnessMax, rule.parse("độ sáng tối đa"))
+        assertEquals(VoiceIntent.BrightnessMin, rule.parse("độ sáng nhỏ nhất"))
+    }
+
     @Test fun navigate_default() {
         assertEquals(VoiceIntent.Navigate("sân bay Nội Bài"), rule.parse("dẫn đường đến sân bay Nội Bài"))
         assertEquals(VoiceIntent.Navigate("Hồ Gươm"), rule.parse("chỉ đường đến Hồ Gươm"))
+    }
+
+    @Test fun navigate_variants() {
+        assertEquals(VoiceIntent.Navigate("Hồ Gươm", "vietmapLive"), rule.parse("chỉ đường tới Hồ Gươm bằng vietmap live"))
+        assertEquals(VoiceIntent.Navigate("123 Trần Duy Hưng"), rule.parse("đi đến 123 Trần Duy Hưng"))
+        assertEquals(VoiceIntent.Navigate("Hồ Gươm"), rule.parse("đi tới Hồ Gươm"))
+        assertEquals(VoiceIntent.Navigate("sân bay Nội Bài"), rule.parse("dẫn đường đến sân bay Nội Bài"))
     }
 
     @Test fun navigate_withVietmap() {

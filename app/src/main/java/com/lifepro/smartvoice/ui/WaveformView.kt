@@ -22,6 +22,9 @@ class WaveformView @JvmOverloads constructor(
     private val animators = mutableListOf<ValueAnimator>()
     private val scales = floatArrayOf(0.35f, 0.35f, 0.35f)
     private var running = false
+    private var phaseOffsetMs: Long = 0
+
+    fun setPhaseOffset(offsetMs: Long) { phaseOffsetMs = offsetMs }
 
     fun start() {
         if (running) return
@@ -29,7 +32,7 @@ class WaveformView @JvmOverloads constructor(
         repeat(3) { i ->
             val anim = ValueAnimator.ofFloat(0.3f, 1f, 0.3f).apply {
                 duration = 600
-                startDelay = (i * 140).toLong()
+                startDelay = phaseOffsetMs + i * 140L
                 repeatCount = ValueAnimator.INFINITE
                 interpolator = AccelerateDecelerateInterpolator()
                 addUpdateListener { scales[i] = it.animatedValue as Float; invalidate() }

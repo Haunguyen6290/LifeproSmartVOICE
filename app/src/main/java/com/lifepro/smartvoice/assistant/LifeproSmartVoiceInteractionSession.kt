@@ -33,7 +33,6 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
     private var logger: CommandLogger? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    // Inject for testing; default provider may be replaced via settings
     private val ruleEngine = RuleEngine()
     private var geminiApiKey: String = ""
 
@@ -49,7 +48,6 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
         recognizer = AndroidSpeechRecognizer(context)
 
         scope.launch {
-            // small delay to let idle show
             delay(300)
             overlay?.bind(VoiceSessionUiState.Listening())
             val result = recognizer?.listen()
@@ -78,7 +76,6 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
         overlay?.bind(VoiceSessionUiState.Processing)
         val aiEngine = if (geminiApiKey.isNotBlank()) GeminiProvider(geminiApiKey) else NoopAiEngine()
         val engine = IntentEngine(ruleEngine, aiEngine)
-        // network check
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
         val net = cm?.activeNetwork
         val caps = net?.let { cm.getNetworkCapabilities(it) }
@@ -90,7 +87,6 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
             val intent = engine.process(text, voiceContext)
             val latency = System.currentTimeMillis() - start
 
-            // UNKNOWN offline vs unknown
             if (intent is VoiceIntent.Unknown) {
                 val msg = if (!online && ruleEngine.parse(text) == null) context.getString(R.string.voice_offline)
                 else context.getString(R.string.voice_unknown)
@@ -100,7 +96,6 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
                 delay(2500); finish(); return@launch
             }
 
-            // Route action
             val router = ActionRouterImpl(
                 AppLauncher(context), SearchManager(context), NavigationManager(context),
                 MediaController(context), SystemActionManager(context)
@@ -116,7 +111,6 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
                     val msg = mapActionFailure(result.reason)
                     overlay?.bind(VoiceSessionUiState.Error(msg))
                     logger?.log(text, "RULE", intent::class.simpleName ?: "INTENT", intent.toString(), "FAILED", msg, latency)
-                    // BACK special: finish session counts as back
                     if (intent is VoiceIntent.Back) { delay(200); finish(); return@launch }
                     speakIfEnabled(msg)
                     delay(2500); finish()
@@ -137,12 +131,12 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
             context.getString(R.string.voice_app_not_installed, name)
         }
         reason == "LOCATION_UNAVAILABLE" -> context.getString(R.string.voice_location_unavailable)
+        reason == "BRIGHTNESS_PERMISSION_REQUIRED" -> context.getString(R.string.voice_brightness_permission)
         reason == "UNKNOWN" -> context.getString(R.string.voice_unknown)
         else -> reason
     }
 
     private fun speakIfEnabled(text: String) {
-        // TTS is enabled by default; session respects it (settings check could be added via DataStore)
         tts?.isEnabled = true
         tts?.speak(text)
     }
@@ -161,7 +155,7 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
 
     fun setGeminiApiKey(key: String) { geminiApiKey = key }
 
-    private class NoopAiEngine : com.lifepro.smartvoice.intent.AiEngine {
+    private class NoopAiEngine : AiEngine {
         override suspend fun understand(text: String, context: VoiceContext) =
             com.lifepro.smartvoice.intent.IntentResult(com.lifepro.smartvoice.intent.VoiceAction.UNKNOWN)
     }

@@ -8,6 +8,7 @@
     <string name="voice_offline">Hiện không có mạng, tôi chỉ làm được lệnh cơ bản như mở YouTube, tăng giảm âm lượng. Bạn thử lại khi có mạng nhé.</string>
     <string name="voice_app_not_installed">Chưa cài %1$s, bạn cài rồi thử lại nhé.</string>
     <string name="voice_location_unavailable">Chưa lấy được vị trí, bạn thử lại nhé.</string>
+    <string name="voice_brightness_permission">Chưa cấp quyền chỉnh độ sáng, đã mở cài đặt màn hình cho bạn nhé.</string>
     <string name="tab_settings">Cài đặt</string>
     <string name="tab_diagnostics">Chẩn đoán</string>
     <string name="settings_nav_app">App dẫn đường mặc định</string>

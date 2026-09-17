@@ -1,0 +1,32 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- vòng nền trắng -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M24,24m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0" />
+    <!-- viền xanh đậm -->
+    <path android:fillColor="#00000000"
+        android:strokeColor="#1B5E20"
+        android:strokeWidth="1.5"
+        android:pathData="M24,24m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0" />
+    <!-- thân mic -->
+    <path android:fillColor="#2E7D32"
+        android:pathData="M24,13c-2.2,0 -4,1.8 -4,4v7c0,2.2 1.8,4 4,4s4,-1.8 4,-4v-7c0,-2.2 -1.8,-4 -4,-4Z" />
+    <!-- cung mic -->
+    <path android:fillColor="#00000000"
+        android:strokeColor="#2E7D32"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:pathData="M17,24c0,3.9 3.1,7 7,7s7,-3.1 7,-7" />
+    <!-- chân mic -->
+    <path android:fillColor="#2E7D32"
+        android:pathData="M24,32v4M21,36h6"
+        android:strokeColor="#2E7D32"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round" />
+    <!-- chấm thu -->
+    <path android:fillColor="#43A047"
+        android:pathData="M24,18m-1.4,0a1.4,1.4 0,1 1,2.8 0a1.4,1.4 0,1 1,-2.8 0" />
+</vector>

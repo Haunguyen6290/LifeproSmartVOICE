@@ -11,7 +11,9 @@ class VoiceSessionOverlayView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
 ) : FrameLayout(context, attrs) {
 
-    private val waveform: WaveformView
+    private val waveform: WaveformView?
+    private val waveformLeft: WaveformView?
+    private val waveformRight: WaveformView?
     private val tvStatus: TextView
     private val tvPartial: TextView
     private val tvBrand: TextView
@@ -19,19 +21,35 @@ class VoiceSessionOverlayView @JvmOverloads constructor(
     init {
         LayoutInflater.from(context).inflate(R.layout.view_voice_overlay, this, true)
         waveform = findViewById(R.id.waveform)
+        waveformLeft = findViewById(R.id.waveformLeft)
+        waveformRight = findViewById(R.id.waveformRight)
+        // lệch pha sóng phải để đối xứng
+        waveformRight?.setPhaseOffset(70)
         tvStatus = findViewById(R.id.tvStatus)
         tvPartial = findViewById(R.id.tvPartial)
         tvBrand = findViewById(R.id.tvBrand)
     }
 
+    private fun startWave() {
+        waveform?.start()
+        waveformLeft?.start()
+        waveformRight?.start()
+    }
+
+    private fun stopWave() {
+        waveform?.stop()
+        waveformLeft?.stop()
+        waveformRight?.stop()
+    }
+
     fun bind(state: VoiceSessionUiState) {
         when (state) {
             is VoiceSessionUiState.Idle -> {
-                tvBrand.text = "Lifepro SmartVOICE"
+                tvBrand.text = "Lifepro SmartBOX"
                 tvStatus.text = context.getString(R.string.voice_idle)
                 tvPartial.text = ""
                 tvPartial.visibility = GONE
-                waveform.stop()
+                stopWave()
             }
             is VoiceSessionUiState.Listening -> {
                 tvStatus.text = context.getString(R.string.voice_listening)
@@ -41,20 +59,20 @@ class VoiceSessionOverlayView @JvmOverloads constructor(
                 } else {
                     tvPartial.visibility = GONE
                 }
-                waveform.start()
+                startWave()
             }
             is VoiceSessionUiState.Processing -> {
                 tvStatus.text = context.getString(R.string.voice_processing)
                 tvPartial.visibility = GONE
-                waveform.stop()
+                stopWave()
             }
             is VoiceSessionUiState.Error -> {
                 tvStatus.text = state.message
                 tvPartial.visibility = GONE
-                waveform.stop()
+                stopWave()
             }
             is VoiceSessionUiState.Success -> {
-                waveform.stop()
+                stopWave()
                 visibility = GONE
             }
         }

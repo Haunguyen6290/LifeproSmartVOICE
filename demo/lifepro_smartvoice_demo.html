@@ -20,21 +20,26 @@
   .tab.active{background:var(--green-dark);color:#fff;border-color:var(--green-dark)}
   .panel{display:none}
   .panel.active{display:block}
-  /* Box mock */
   .box-stage{background:#0a0a0a;border-radius:18px;overflow:hidden;position:relative;aspect-ratio:16/9;max-width:900px;margin:0 auto;border:1px solid #222}
   .box-bg{position:absolute;inset:0;display:grid;place-items:center;color:#fff;opacity:.9}
   .box-bg.youtube{background:linear-gradient(135deg,#c00,#900)}
   .box-bg.maps{background:linear-gradient(135deg,#e8f0e8,#c8dcc8);color:#0D2140}
-  .overlay-scrim{position:absolute;inset:0;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;padding:24px}
-  .overlay-card{background:linear-gradient(135deg,var(--green-start),var(--green-mid) 55%,var(--green-end));border-radius:24px;padding:22px 28px;min-width:280px;max-width:420px;text-align:center;border:1px solid rgba(27,94,32,.2);box-shadow:0 12px 30px rgba(0,0,0,.25)}
-  .overlay-card h3{color:var(--green-dark);font-size:16px;letter-spacing:.04em}
-  .wave{display:flex;gap:6px;justify-content:center;align-items:end;height:36px;margin:14px 0 8px}
-  .wave span{width:10px;height:14px;background:var(--green-dark);border-radius:999px;animation:wave 600ms infinite ease-in-out}
+  .overlay-scrim{position:absolute;inset:0;background:rgba(0,0,0,.40);display:flex;align-items:center;justify-content:center;padding:24px}
+  .overlay-card{background:linear-gradient(135deg,rgba(232,245,233,.40),rgba(165,214,167,.40) 55%,rgba(46,125,50,.40));border-radius:24px;padding:22px 28px;min-width:300px;max-width:460px;text-align:center;border:1px solid rgba(27,94,32,.2);box-shadow:0 12px 30px rgba(0,0,0,.25);backdrop-filter:blur(2px)}
+  .ov-logo{display:flex;align-items:center;justify-content:center;gap:8px}
+  .ov-logo .mic-svg{width:28px;height:28px;border-radius:50%;background:#fff;border:1.5px solid #1B5E20;display:grid;place-items:center;font-size:14px}
+  .ov-logo h3{color:#1B5E20;font-size:17px;letter-spacing:.03em}
+  .ov-tagline{color:#0D2140;font-size:11px;font-weight:800;letter-spacing:.12em;margin-top:4px;opacity:.85}
+  .ov-mid{display:flex;align-items:center;justify-content:center;gap:10px;margin:16px 0 6px}
+  .ov-mid .mic-big{width:56px;height:56px;border-radius:50%;background:#fff;border:1.5px solid #1B5E20;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.15);font-size:22px;flex-shrink:0}
+  .wave{display:flex;gap:5px;justify-content:center;align-items:end;height:28px;width:56px}
+  .wave span{width:9px;height:10px;background:var(--green-dark);border-radius:999px;animation:wave 600ms infinite ease-in-out}
   .wave span:nth-child(2){animation-delay:140ms}.wave span:nth-child(3){animation-delay:280ms}
-  .wave.paused span{animation:none;height:10px;opacity:.55}
-  @keyframes wave{0%,100%{height:10px}50%{height:32px}}
-  .status{color:#2f4e2f;font-size:14px;min-height:20px}
-  .partial{color:var(--green-dark);font-style:italic;margin-top:6px;min-height:18px}
+  .wave.right span:nth-child(1){animation-delay:70ms}.wave.right span:nth-child(2){animation-delay:210ms}.wave.right span:nth-child(3){animation-delay:350ms}
+  .wave.paused span{animation:none;height:8px;opacity:.45}
+  @keyframes wave{0%,100%{height:8px}50%{height:26px}}
+  .status{color:#2f4e2f;font-size:13px;min-height:20px;margin-top:10px}
+  .partial{color:var(--green-dark);font-style:italic;margin-top:4px;min-height:18px;font-size:14px}
   .box-controls{display:flex;gap:10px;justify-content:center;margin:14px 0;flex-wrap:wrap}
   .btn{background:var(--green-dark);color:#fff;border:none;padding:10px 14px;border-radius:999px;cursor:pointer;font-weight:700}
   .btn.ghost{background:#fff;color:var(--green-dark);border:1px solid var(--green-mid)}
@@ -52,17 +57,18 @@
   .row:last-child{border:none}
   .val{font-weight:800}
   .val.ok{color:var(--green-dark)}.val.bad{color:#c62828}
-  input,select{border:1px solid var(--border);border-radius:10px;padding:10px 12px;width:100%;font-size:13px}
+  input,select,textarea{border:1px solid var(--border);border-radius:10px;padding:10px 12px;width:100%;font-size:13px;font-family:inherit}
+  textarea{resize:none;overflow-y:auto;min-height:44px;max-height:96px;line-height:1.45}
   .hint{font-size:12px;color:#666;margin-top:6px}
   .check{display:flex;gap:8px;align-items:center;font-size:13px}
-  .log{font-family:ui-monospace,monospace;background:#111;color:#b7ffb7;padding:12px;border-radius:10px;white-space:pre-wrap;font-size:12px;min-height:80px}
+  .log{font-family:ui-monospace,monospace;background:#111;color:#b7ffb7;padding:12px;border-radius:10px;white-space:pre-wrap;font-size:12px;min-height:80px;max-height:260px;overflow:auto}
 </style>
 </head>
 <body>
 <header>
   <div class="wrap">
     <h1>Lifepro SmartVOICE — Demo trực quan V1</h1>
-    <p>Bấm → Nói → Làm · Lớp nổi gradient xanh lá Lifepro · Rule trước AI (Gemini) · Đa app dẫn đường</p>
+    <p>Bấm → Nói → Làm · Lớp nổi trong suốt 40% · Logo SmartBOX + BẠN NÓI, XE LÀM · Sóng 2 bên · Rule trước AI</p>
   </div>
 </header>
 
@@ -82,13 +88,18 @@
         <div style="text-align:center">
           <div style="font-size:42px">▶</div>
           <div style="font-weight:800;letter-spacing:.06em">YouTube</div>
-          <div style="opacity:.8;font-size:12px">Nền app đang mở — vẫn thấy khi hiện lớp nổi</div>
+          <div style="opacity:.8;font-size:12px">Nền app đang mở — vẫn thấy khi hiện lớp nổi 40%</div>
         </div>
       </div>
       <div class="overlay-scrim" id="scrim">
         <div class="overlay-card">
-          <h3>Lifepro SmartVOICE</h3>
-          <div class="wave paused" id="wave"><span></span><span></span><span></span></div>
+          <div class="ov-logo"><div class="mic-svg">🎙</div><h3>Lifepro SmartBOX</h3></div>
+          <div class="ov-tagline">BẠN NÓI, XE LÀM</div>
+          <div class="ov-mid">
+            <div class="wave paused" id="waveL"><span></span><span></span><span></span></div>
+            <div class="mic-big">🎙</div>
+            <div class="wave right paused" id="waveR"><span></span><span></span><span></span></div>
+          </div>
           <div class="status" id="status">Nhấn nút Voice và nói</div>
           <div class="partial" id="partial"></div>
         </div>
@@ -101,12 +112,17 @@
         <option value="youtube">Nền: YouTube</option>
         <option value="maps">Nền: Google Maps</option>
       </select>
-      <select id="scenario" style="max-width:280px">
+      <select id="scenario" style="max-width:300px">
         <option value="idle">Idle</option>
         <option value="listen">Đang lắng nghe — “Dẫn đường đến sân bay Nội Bài”</option>
-        <option value="searchYoutube">Tìm nhạc Trịnh Công Sơn trên YouTube</option>
+        <option value="searchYoutube">Mở nhạc Sơn Tùng trên YouTube</option>
+        <option value="ytBang">Mở nhạc Sơn Tùng bằng youtube</option>
+        <option value="navGo">Đi đến Hồ Gươm</option>
         <option value="navVietmap">Dẫn đường bằng Vietmap</option>
         <option value="place">Tìm quán phở gần đây (AI)</option>
+        <option value="openApp">Mở FPT Play / Chrome / Netflix</option>
+        <option value="wifi">Mở wifi / Bluetooth</option>
+        <option value="brightness">Tăng/giảm độ sáng</option>
         <option value="unknown">Không hiểu</option>
         <option value="offline">Mất mạng — câu cần AI</option>
         <option value="volume">Tăng âm lượng</option>
@@ -118,8 +134,8 @@
 
     <div class="grid2" style="margin-top:12px">
       <div class="card">
-        <h4>Gõ câu nói thử (Enter = gửi)</h4>
-        <input id="freeText" placeholder="VD: Mở YouTube, Tìm nhạc Trịnh Công Sơn trên YouTube, Dẫn đường đến Hồ Gươm bằng Vietmap..."/>
+        <h4>Gõ câu nói thử (Enter = gửi, Shift+Enter = xuống dòng)</h4>
+        <textarea id="freeText" rows="1" placeholder="VD: mở nhạc Sơn Tùng bằng youtube, đi đến Hồ Gươm, mở FPT Play, mở wifi, tăng độ sáng..."></textarea>
         <div style="display:flex;gap:8px;margin-top:8px">
           <button class="btn" id="btnSend">Gửi</button>
           <button class="btn ghost" id="btnClear">Xóa</button>
@@ -140,19 +156,21 @@
     <table>
       <thead><tr><th>Khách nói</th><th>Intent</th><th>Hành động</th></tr></thead>
       <tbody>
-        <tr><td>“Mở YouTube / Mở Maps / Mở Cài đặt”</td><td><span class="pill">OPEN_APP</span></td><td>Mở app tương ứng</td></tr>
-        <tr><td>“Tìm nhạc Trịnh Công Sơn trên YouTube”</td><td><span class="pill">SEARCH_YOUTUBE</span></td><td>YouTube search</td></tr>
-        <tr><td>“Dẫn đường đến sân bay Nội Bài”</td><td><span class="pill">NAVIGATE</span></td><td>App dẫn đường mặc định</td></tr>
-        <tr><td>“Dẫn đường đến Hồ Gươm bằng Vietmap / GOFA”</td><td><span class="pill">NAVIGATE</span> + appId</td><td>Mở đúng Vietmap Live / GOFA</td></tr>
-        <tr><td>“Tìm quán phở / cây xăng / trạm sạc VinFast gần đây”</td><td><span class="pill">SEARCH_PLACE</span></td><td>Tìm quanh vị trí (cần AI nếu lạ)</td></tr>
-        <tr><td>“Tăng / Giảm âm lượng / Tắt tiếng”</td><td><span class="pill">VOLUME_*</span></td><td>AudioManager</td></tr>
+        <tr><td>“Mở YouTube / Maps / Chrome / Netflix / Zing MP3 / VTV Go / FPT Play”</td><td><span class="pill">OPEN_APP</span></td><td>Mở app (báo “Chưa cài …” nếu thiếu)</td></tr>
+        <tr><td>“Mở nhạc Sơn Tùng trên/bằng/với/qua youtube” · “Bật video Sơn Tùng qua youtube” · “Mở nhạc Sơn Tùng”</td><td><span class="pill">SEARCH_YOUTUBE</span></td><td>YouTube search (tham số query)</td></tr>
+        <tr><td>“Dẫn đường đến sân bay Nội Bài” · “Đi đến/đi tới Hồ Gươm” · “Cho tôi chỉ đường ra Hồ Gươm”</td><td><span class="pill">NAVIGATE</span></td><td>App dẫn đường mặc định</td></tr>
+        <tr><td>“Dẫn đường đến Hồ Gươm bằng Vietmap / qua GOFA / với Google Maps”</td><td><span class="pill">NAVIGATE</span> + appId</td><td>Mở đúng Vietmap Live / GOFA / Maps</td></tr>
+        <tr><td>“Tìm quán phở / cây xăng / trạm sạc gần đây”</td><td><span class="pill">SEARCH_PLACE</span></td><td>Tìm quanh vị trí (AI nếu lạ)</td></tr>
+        <tr><td>“Mở wifi / Bluetooth / Cài đặt âm thanh / Màn hình / Ứng dụng”</td><td><span class="pill">OPEN_*_SETTINGS</span></td><td>Mở màn hình hệ thống</td></tr>
+        <tr><td>“Tăng / Giảm / Tối đa / Nhỏ nhất — âm lượng”</td><td><span class="pill">VOLUME_*</span></td><td>AudioManager (1 nấc / max/min)</td></tr>
+        <tr><td>“Tăng / Giảm / Tối đa / Nhỏ nhất — độ sáng”</td><td><span class="pill">BRIGHTNESS_*</span></td><td>SCREEN_BRIGHTNESS ±30 / 255/20</td></tr>
         <tr><td>“Phát / Dừng / Bài tiếp theo / Bài trước”</td><td><span class="pill">MEDIA</span></td><td>Media key</td></tr>
         <tr><td>“Về màn hình chính / Quay lại”</td><td><span class="pill">HOME / BACK</span></td><td>System</td></tr>
         <tr><td>Câu lạ không hỗ trợ</td><td><span class="pill">UNKNOWN</span></td><td>“Tôi chưa hiểu...” + voice</td></tr>
         <tr><td>Mất mạng + câu cần AI</td><td><span class="pill">UNKNOWN</span></td><td>“Hiện không có mạng...” + voice</td></tr>
       </tbody>
     </table>
-    <p class="hint" style="margin-top:8px">Rule xử lý ngay trên máy; chỉ câu lạ mới gọi Gemini (cần mạng). Mọi action phải thuộc Action Registry.</p>
+    <p class="hint" style="margin-top:8px">Rule xử lý ngay trên máy (offline vẫn chạy YouTube/nav/app/settings/volume/brightness); chỉ câu lạ mới gọi Gemini. Mọi action thuộc Action Registry.</p>
   </section>
 
   <!-- SETTINGS -->
@@ -163,11 +181,11 @@
         <div class="row"><span>App dẫn đường mặc định</span></div>
         <select id="prefNav"><option value="googleMaps">Google Maps</option><option value="vietmapLive">Vietmap Live</option><option value="gofa">GOFA</option></select>
         <div class="row" style="margin-top:10px"><span>Phản hồi bằng giọng nói</span><label class="check"><input type="checkbox" id="prefTts" checked/> Bật</label></div>
-        <p class="hint">Mặc định Google Maps. Khách không đụng cũng chạy. TTS mặc định Bật, chỉ đọc khi lỗi.</p>
+        <p class="hint">Mặc định Google Maps. TTS mặc định Bật, chỉ đọc khi lỗi. Độ sáng cần cấp WRITE_SETTINGS 1 lần.</p>
       </div>
       <div class="card">
         <h4>Ghi chú</h4>
-        <p class="hint">Dropdown là bảng riêng (AppRegistry) — thêm app mới chỉ thêm 1 dòng, không hardcode. TTS dùng giọng Android vi-VN có sẵn.</p>
+        <p class="hint">Dropdown là bảng riêng (AppRegistry) — thêm app chỉ thêm 1 dòng, không hardcode. Ô nhập đa dòng tự giãn 4 dòng, Enter gửi, Shift+Enter xuống dòng.</p>
       </div>
     </div>
   </section>
@@ -194,15 +212,16 @@
   <!-- CHECK -->
   <section id="check" class="panel">
     <div class="card">
-      <h4>Definition of Done — V1</h4>
+      <h4>Definition of Done — V1 mở rộng</h4>
       <label class="check"><input type="checkbox"/> APK cài được trên Lifepro SmartBOX</label>
       <label class="check"><input type="checkbox"/> Hiện trong danh sách Assistant &amp; chọn làm mặc định được</label>
-      <label class="check"><input type="checkbox"/> Bấm Voice → lớp nổi gradient xanh lá hiện trên app đang mở</label>
-      <label class="check"><input type="checkbox"/> “Mở YouTube” / “Mở Google Maps” hoạt động</label>
-      <label class="check"><input type="checkbox"/> “Tìm nhạc Trịnh Công Sơn trên YouTube”</label>
-      <label class="check"><input type="checkbox"/> “Dẫn đường đến sân bay Nội Bài” → app mặc định; “bằng Vietmap/GOFA” → đúng app</label>
-      <label class="check"><input type="checkbox"/> “Tìm quán phở gần đây”</label>
-      <label class="check"><input type="checkbox"/> Media / Volume / Home / Back / Cài đặt</label>
+      <label class="check"><input type="checkbox"/> Bấm Voice → lớp nổi 40% trong suốt, logo SmartBOX + BẠN NÓI, XE LÀM, mic SVG, sóng 2 bên</label>
+      <label class="check"><input type="checkbox"/> “Mở nhạc Sơn Tùng trên/bằng youtube” → YouTube search (tham số)</label>
+      <label class="check"><input type="checkbox"/> “Đi đến / Dẫn đường / Chỉ đường … bằng Vietmap/GOFA/Maps” → đúng app</label>
+      <label class="check"><input type="checkbox"/> “Mở Chrome / Netflix / Zing / VTV Go / FPT Play”</label>
+      <label class="check"><input type="checkbox"/> “Mở wifi / bluetooth / âm thanh / màn hình / ứng dụng”</label>
+      <label class="check"><input type="checkbox"/> “Tăng/giảm/tối đa/nhỏ nhất — âm lượng &amp; độ sáng”</label>
+      <label class="check"><input type="checkbox"/> “Tìm quán phở gần đây” + Media / Home / Back / Cài đặt</label>
       <label class="check"><input type="checkbox"/> Unknown → “Tôi chưa hiểu...” + voice</label>
       <label class="check"><input type="checkbox"/> Mất mạng: câu AI báo đúng câu thân thiện + voice; lệnh cơ bản vẫn chạy</label>
       <label class="check"><input type="checkbox"/> Diagnostics + xuất log</label>
@@ -215,45 +234,92 @@
 
 <script>
 const $ = s=>document.querySelector(s);
-const statusEl=$('#status'), partialEl=$('#partial'), waveEl=$('#wave'), scrimEl=$('#scrim'), boxBg=$('#boxBg'), logEl=$('#log'), intentBox=$('#intentBox');
+const statusEl=$('#status'), partialEl=$('#partial'), waveL=$('#waveL'), waveR=$('#waveR'), scrimEl=$('#scrim'), boxBg=$('#boxBg'), logEl=$('#log'), intentBox=$('#intentBox');
 let logs=[];
 
 function setState(kind, text, partial){
-  if(kind==='idle'){ statusEl.textContent='Nhấn nút Voice và nói'; partialEl.textContent=''; waveEl.classList.add('paused'); }
-  if(kind==='listen'){ statusEl.textContent='Đang lắng nghe…'; partialEl.textContent=partial?`“${partial}”`:''; waveEl.classList.remove('paused'); }
-  if(kind==='processing'){ statusEl.textContent='Đang xử lý…'; partialEl.textContent=''; waveEl.classList.add('paused'); }
-  if(kind==='error'){ statusEl.textContent=text; partialEl.textContent=''; waveEl.classList.add('paused'); maybeSpeak(text); }
-  if(kind==='success'){ statusEl.textContent=''; partialEl.textContent=''; waveEl.classList.add('paused'); }
+  if(kind==='idle'){ statusEl.textContent='Nhấn nút Voice và nói'; partialEl.textContent=''; waveL.classList.add('paused'); waveR.classList.add('paused'); }
+  if(kind==='listen'){ statusEl.textContent='Đang lắng nghe…'; partialEl.textContent=partial?`“${partial}”`:''; waveL.classList.remove('paused'); waveR.classList.remove('paused'); }
+  if(kind==='processing'){ statusEl.textContent='Đang xử lý…'; partialEl.textContent=''; waveL.classList.add('paused'); waveR.classList.add('paused'); }
+  if(kind==='error'){ statusEl.textContent=text; partialEl.textContent=''; waveL.classList.add('paused'); waveR.classList.add('paused'); maybeSpeak(text); }
+  if(kind==='success'){ statusEl.textContent=''; partialEl.textContent=''; waveL.classList.add('paused'); waveR.classList.add('paused'); }
   scrimEl.style.display = kind==='hidden' ? 'none' : 'flex';
 }
 
-function ruleParse(t){
-  t=t.toLowerCase().trim().replace(/\s+/g,' ');
-  if(/^mở\s+youtube$/.test(t)) return {action:'OPEN_APP',app:'youtube'};
-  if(/^mở\s+(google\s*maps?|maps?|bản đồ)$/.test(t)) return {action:'OPEN_APP',app:'googleMaps'};
-  if(/^mở\s+cài đặt$/.test(t)) return {action:'OPEN_SETTINGS'};
-  let m=t.match(/^tìm\s+(.+?)\s+trên\s+youtube$/); if(m) return {action:'SEARCH_YOUTUBE',query:m[1]};
-  m=t.match(/^tìm\s+nhạc\s+(.+?)(?:\s+trên\s+youtube)?$/); if(m) return {action:'SEARCH_YOUTUBE',query:m[1]};
-  m=t.match(/^dẫn đường\s+(?:đến|tới)\s+(.+?)(?:\s+bằng\s+(.+))?$/); if(m) return {action:'NAVIGATE',destination:m[1].trim(),appId:resolveNav(m[2])};
-  m=t.match(/^chỉ đường\s+(?:đến|tới)\s+(.+?)(?:\s+bằng\s+(.+))?$/); if(m) return {action:'NAVIGATE',destination:m[1].trim(),appId:resolveNav(m[2])};
-  if(/^tăng\s+âm\s*lượng$/.test(t)) return {action:'VOLUME_UP'};
-  if(/^giảm\s+âm\s*lượng$/.test(t)) return {action:'VOLUME_DOWN'};
-  if(/^tắt\s+tiếng$/.test(t)) return {action:'MUTE'};
-  if(t==='phát nhạc'||t==='phát') return {action:'PLAY_MEDIA'};
-  if(/^tạm dừng/.test(t)||t==='dừng') return {action:'PAUSE_MEDIA'};
-  if(t==='bài tiếp theo'||t==='tiếp theo') return {action:'NEXT_MEDIA'};
-  if(t==='bài trước') return {action:'PREVIOUS_MEDIA'};
-  if(t==='về màn hình chính'||t==='về trang chủ') return {action:'HOME'};
-  if(t==='quay lại') return {action:'BACK'};
-  return null;
-}
 function resolveNav(raw){
   if(!raw) return undefined;
   raw=raw.trim().toLowerCase();
-  if(['vietmap','vietmap live'].includes(raw)) return 'vietmapLive';
+  if(['vietmap','vietmap live','vietmaplive'].includes(raw)) return 'vietmapLive';
   if(raw==='gofa') return 'gofa';
-  if(['google maps','google map','maps','bản đồ'].includes(raw)) return 'googleMaps';
+  if(['google maps','google map','maps','bản đồ','googlemaps','map'].includes(raw)) return 'googleMaps';
   return raw;
+}
+function stripMusicPrefix(q){
+  return q.replace(/^(nhạc|bài hát|bài|video)\s+/i,'').trim();
+}
+function resolveOpenApp(raw){
+  const k=raw.toLowerCase().trim();
+  const m={ 'youtube':'youtube','you tube':'youtube','google maps':'googleMaps','google map':'googleMaps','maps':'googleMaps','bản đồ':'googleMaps','map':'googleMaps','vietmap':'vietmapLive','vietmap live':'vietmapLive','gofa':'gofa','chrome':'chrome','trình duyệt':'chrome','google chrome':'chrome','netflix':'netflix','zing mp3':'zingMp3','zing':'zingMp3','vtv go':'vtvGo','vtv':'vtvGo','fpt play':'fptPlay','fpt':'fptPlay','spotify':'spotify','cài đặt':'settings','cai dat':'settings','settings':'settings' };
+  return m[k]||null;
+}
+function ruleParse(raw){
+  let t=raw.trim().replace(/\s+/g,' ');
+  if(!t) return null;
+  const rx = (p)=> new RegExp(p,'i');
+  let m;
+  // SEARCH YOUTUBE — nhóm mở nhạc ... youtube
+  m=t.match(/^(?:mở|bật|phát|nghe|tìm)\s+(?:nhạc|bài hát|bài|video)?\s*(.+?)\s+(?:trên|bằng|với|qua)\s+youtube\s*$/i);
+  if(m){ const q=stripMusicPrefix(m[1].trim()); if(q.length>=2) return {action:'SEARCH_YOUTUBE',query:q}; }
+  m=t.match(/^(?:mở|bật|phát|nghe)\s+(?:nhạc|bài hát|bài|video)\s+(.+)\s*$/i);
+  if(m){ const q=m[1].trim().replace(/^(nhạc|bài hát|bài|video)\s+/i,'').trim(); if(q.length>=2) return {action:'SEARCH_YOUTUBE',query:q}; }
+  m=t.match(/^tìm\s+nhạc\s+(.+?)(?:\s+trên\s+youtube)?\s*$/i); if(m) return {action:'SEARCH_YOUTUBE',query:m[1].trim()};
+  m=t.match(/^tìm\s+(.+?)\s+trên\s+youtube\s*$/i); if(m) return {action:'SEARCH_YOUTUBE',query:m[1].trim()};
+  m=t.match(/^mở\s+youtube\s+tìm\s+(.+)\s*$/i); if(m) return {action:'SEARCH_YOUTUBE',query:m[1].trim()};
+  // NAVIGATE — có động từ dẫn/chỉ
+  m=t.match(/^(?:cho tôi\s+|giúp tôi\s+|hãy\s+)?(?:dẫn đường|chỉ đường|tìm đường|điều hướng)\s+(?:đến|tới|ra)\s+(.+?)(?:\s+(?:bằng|với|qua|dùng)\s+(.+))?\s*$/i);
+  if(m){ const dest=m[1].trim(); if(dest.length>=2) return {action:'NAVIGATE',destination:dest,appId:resolveNav(m[2])}; }
+  // NAVIGATE — đi đến/đi tới/đến/tới
+  m=t.match(/^(?:đi\s+)?(?:đến|tới)\s+(.+?)(?:\s+(?:bằng|với|qua|dùng)\s+(.+))?\s*$/i);
+  if(m){ const dest=m[1].trim(); if(dest.length>=3 && dest.toLowerCase()!=='cài đặt') return {action:'NAVIGATE',destination:dest,appId:resolveNav(m[2])}; }
+  m=t.match(/^mở\s+(?:bản đồ|maps?|google maps?)\s+(?:dẫn|chỉ).*(?:đến|tới)\s+(.+)\s*$/i);
+  if(m) return {action:'NAVIGATE',destination:m[1].trim()};
+  // OPEN_APP mở rộng
+  m=t.match(/^(?:mở|bật|vào)\s+(.+)\s*$/i);
+  if(m){ const appId=resolveOpenApp(m[1].trim()); if(appId){ if(appId==='settings') return {action:'OPEN_SETTINGS'}; return {action:'OPEN_APP',appId}; } }
+  // SETTINGS con
+  if(rx('^(?:mở|bật|vào)?\\s*(?:cài đặt\\s+)?wifi\\s*$').test(t) || rx('^tắt\\s+wifi\\s*$').test(t) || rx('^cài đặt\\s+wifi\\s*$').test(t)) return {action:'OPEN_WIFI_SETTINGS'};
+  if(rx('^(?:mở|bật|vào)?\\s*(?:cài đặt\\s+)?bluetooth\\s*$').test(t) || rx('^cài đặt\\s+bluetooth\\s*$').test(t)) return {action:'OPEN_BLUETOOTH_SETTINGS'};
+  if(rx('^(?:mở|vào)?\\s*cài đặt\\s+âm\\s*thanh\\s*$').test(t) || rx('^cài đặt\\s+âm\\s*lượng\\s*$').test(t)) return {action:'OPEN_SOUND_SETTINGS'};
+  if(rx('^(?:mở|vào)?\\s*cài đặt\\s+(?:màn hình|hiển thị|độ sáng)\\s*$').test(t)) return {action:'OPEN_DISPLAY_SETTINGS'};
+  if(rx('^(?:mở|vào)?\\s*cài đặt\\s+(?:ứng dụng|app)\\s*$').test(t)) return {action:'OPEN_APP_SETTINGS'};
+  if(rx('^tăng\\s+âm\\s*lượng').test(t)){
+    if(/tối đa/i.test(t)) return {action:'VOLUME_MAX'};
+    return {action:'VOLUME_UP'};
+  }
+  if(rx('^giảm\\s+âm\\s*lượng').test(t)){
+    if(/nhỏ nhất|tối thiểu/i.test(t)) return {action:'VOLUME_MIN'};
+    return {action:'VOLUME_DOWN'};
+  }
+  if(rx('^(?:âm lượng\\s+)?tối đa\\s*$').test(t) || rx('^mở\\s+âm\\s*lượng\\s+tối đa').test(t)) return {action:'VOLUME_MAX'};
+  if(rx('^(?:âm lượng\\s+)?nhỏ nhất\\s*$').test(t) || rx('^âm lượng\\s+tối thiểu').test(t)) return {action:'VOLUME_MIN'};
+  if(rx('^tắt\\s+tiếng\\s*$').test(t) || rx('^tắt\\s+âm\\s*$').test(t) || rx('^mute\\s*$').test(t)) return {action:'MUTE'};
+  if(rx('^tăng\\s+độ\\s*sáng').test(t)){
+    if(/tối đa/i.test(t)) return {action:'BRIGHTNESS_MAX'};
+    return {action:'BRIGHTNESS_UP'};
+  }
+  if(rx('^giảm\\s+độ\\s*sáng').test(t)){
+    if(/nhỏ nhất|tối thiểu/i.test(t)) return {action:'BRIGHTNESS_MIN'};
+    return {action:'BRIGHTNESS_DOWN'};
+  }
+  if(rx('^độ\\s*sáng\\s+tối đa').test(t)) return {action:'BRIGHTNESS_MAX'};
+  if(rx('^độ\\s*sáng\\s+(?:nhỏ nhất|tối thiểu)').test(t)) return {action:'BRIGHTNESS_MIN'};
+  if(rx('^(phát|chơi)\\s+(nhạc|nhac)?\\s*$').test(t) || t.toLowerCase()==='phát nhạc' || t.toLowerCase()==='phát') return {action:'PLAY_MEDIA'};
+  if(rx('^(dừng|tạm dừng)').test(t)) return {action:'PAUSE_MEDIA'};
+  if(rx('^bài\\s+tiếp\\s+theo\\s*$').test(t) || t.toLowerCase()==='tiếp theo' || t.toLowerCase()==='next') return {action:'NEXT_MEDIA'};
+  if(rx('^bài\\s+trước(\\s+đó)?\\s*$').test(t) || t.toLowerCase()==='bài trước') return {action:'PREVIOUS_MEDIA'};
+  if(rx('^về\\s+màn\\s*hình\\s*chính\\s*$').test(t) || t.toLowerCase()==='về trang chủ' || t.toLowerCase()==='home') return {action:'HOME'};
+  if(rx('^quay\\s*lại\\s*$').test(t) || t.toLowerCase()==='back') return {action:'BACK'};
+  return null;
 }
 function showIntent(o){ intentBox.textContent = o ? 'Intent: '+JSON.stringify(o,null,2) : 'Intent: — (Rule không khớp → sẽ gọi Gemini nếu có mạng, offline thì UNKNOWN)'; }
 
@@ -275,9 +341,14 @@ function maybeSpeak(text){
 function runScenario(v){
   if(v==='idle') setState('idle');
   if(v==='listen'){ setState('listen',null,'Dẫn đường đến sân bay Nội Bài'); setTimeout(()=>{ setState('processing'); setTimeout(()=>{ const intent=ruleParse('dẫn đường đến sân bay Nội Bài'); showIntent(intent); addLog('Dẫn đường đến sân bay Nội Bài','RULE',intent,'SUCCESS',420); setState('hidden'); },600)},1200)}
-  if(v==='searchYoutube'){ setState('listen',null,'Tìm nhạc Trịnh Công Sơn trên YouTube'); setTimeout(()=>{ setState('processing'); setTimeout(()=>{ const intent=ruleParse('tìm nhạc Trịnh Công Sơn trên youtube'); showIntent(intent); addLog('Tìm nhạc Trịnh Công Sơn trên YouTube','RULE',intent,'SUCCESS',380); setState('hidden'); },600)},1100)}
+  if(v==='searchYoutube'){ setState('listen',null,'Mở nhạc Sơn Tùng trên YouTube'); setTimeout(()=>{ setState('processing'); setTimeout(()=>{ const intent=ruleParse('mở nhạc Sơn Tùng trên youtube'); showIntent(intent); addLog('Mở nhạc Sơn Tùng trên YouTube','RULE',intent,'SUCCESS',380); setState('hidden'); },600)},1100)}
+  if(v==='ytBang'){ setState('listen',null,'Mở nhạc Sơn Tùng bằng youtube'); setTimeout(()=>{ setState('processing'); setTimeout(()=>{ const intent=ruleParse('mở nhạc Sơn Tùng bằng youtube'); showIntent(intent); addLog('Mở nhạc Sơn Tùng bằng youtube','RULE',intent,'SUCCESS',380); setState('hidden'); },600)},1100)}
+  if(v==='navGo'){ setState('listen',null,'Đi đến Hồ Gươm'); setTimeout(()=>{ setState('processing'); setTimeout(()=>{ const intent=ruleParse('đi đến Hồ Gươm'); showIntent(intent); addLog('Đi đến Hồ Gươm','RULE',intent,'SUCCESS',320); setState('hidden'); },600)},1100)}
   if(v==='navVietmap'){ setState('listen',null,'Dẫn đường đến Hồ Gươm bằng Vietmap'); setTimeout(()=>{ setState('processing'); setTimeout(()=>{ const intent=ruleParse('dẫn đường đến Hồ Gươm bằng vietmap'); showIntent(intent); addLog('Dẫn đường đến Hồ Gươm bằng Vietmap','RULE',intent,'SUCCESS',400); setState('hidden'); },600)},1100)}
   if(v==='place'){ setState('listen',null,'Tìm quán phở gần đây'); setTimeout(()=>{ setState('processing'); setTimeout(()=>{ showIntent({action:'SEARCH_PLACE',category:'phở',location:'current'}); addLog('Tìm quán phở gần đây','AI', {action:'SEARCH_PLACE',category:'phở'},'SUCCESS',900); setState('hidden'); },700)},1100)}
+  if(v==='openApp'){ setState('listen',null,'Mở FPT Play'); setTimeout(()=>{ setState('processing'); setTimeout(()=>{ const intent=ruleParse('mở FPT Play'); showIntent(intent); addLog('Mở FPT Play','RULE',intent,'SUCCESS',250); setState('hidden'); },600)},1100)}
+  if(v==='wifi'){ setState('listen',null,'Mở wifi'); setTimeout(()=>{ const intent=ruleParse('mở wifi'); showIntent(intent); addLog('Mở wifi','RULE',intent,'SUCCESS',200); setState('hidden'); },900)}
+  if(v==='brightness'){ setState('listen',null,'Tăng độ sáng'); setTimeout(()=>{ const intent=ruleParse('tăng độ sáng'); showIntent(intent); addLog('Tăng độ sáng','RULE',intent,'SUCCESS',180); setState('hidden'); },900)}
   if(v==='unknown'){ setState('listen',null,'Thời tiết hôm nay thế nào'); setTimeout(()=>{ setState('error','Tôi chưa hiểu. Bạn nói lại nhé.'); addLog('Thời tiết hôm nay thế nào','UNKNOWN',{action:'UNKNOWN'},'FAILED',300)},1200)}
   if(v==='offline'){ setState('listen',null,'Tìm quán phở gần đây'); setTimeout(()=>{ setState('error','Hiện không có mạng, tôi chỉ làm được lệnh cơ bản như mở YouTube, tăng giảm âm lượng. Bạn thử lại khi có mạng nhé.'); addLog('Tìm quán phở gần đây','OFFLINE',{action:'UNKNOWN'},'FAILED',200)},1200)}
   if(v==='volume'){ setState('listen',null,'Tăng âm lượng'); setTimeout(()=>{ const intent=ruleParse('tăng âm lượng'); showIntent(intent); addLog('Tăng âm lượng','RULE',intent,'SUCCESS',180); setState('hidden'); },900)}
@@ -300,8 +371,11 @@ $('#bgSelect').addEventListener('change',e=>{
   boxBg.className='box-bg '+v;
   boxBg.innerHTML = v==='youtube' ? '<div style="text-align:center"><div style="font-size:42px">▶</div><div style="font-weight:800">YouTube</div><div style="opacity:.8;font-size:12px">Nền app đang mở</div></div>' : '<div style="text-align:center"><div style="font-size:36px">🗺</div><div style="font-weight:800">Google Maps</div><div style="opacity:.8;font-size:12px">Nền app đang mở</div></div>';
 });
+const freeTextEl = $('#freeText');
+function autoResizeTa(){ freeTextEl.style.height='auto'; const maxH=96; const h=Math.min(freeTextEl.scrollHeight, maxH); freeTextEl.style.height=h+'px'; freeTextEl.style.overflowY = freeTextEl.scrollHeight>maxH ? 'auto':'hidden'; }
+freeTextEl.addEventListener('input', autoResizeTa);
 $('#btnSend').addEventListener('click',()=>{
-  const t=$('#freeText').value.trim(); if(!t) return;
+  const t=freeTextEl.value.trim(); if(!t) return;
   setState('listen',null,t);
   setTimeout(()=>{
     const intent=ruleParse(t);
@@ -309,8 +383,8 @@ $('#btnSend').addEventListener('click',()=>{
     else { setState('error','Tôi chưa hiểu. Bạn nói lại nhé.'); showIntent(null); addLog(t,'UNKNOWN',{action:'UNKNOWN'},'FAILED',300); }
   },500);
 });
-$('#freeText').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#btnSend').click(); });
-$('#btnClear').addEventListener('click',()=>{ $('#freeText').value=''; showIntent(null); });
+freeTextEl.addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); $('#btnSend').click(); }});
+$('#btnClear').addEventListener('click',()=>{ freeTextEl.value=''; autoResizeTa(); showIntent(null); });
 $('#btnExport').addEventListener('click',()=>{
   const txt=logEl.textContent;
   const blob=new Blob([txt],{type:'text/plain'});
@@ -318,7 +392,7 @@ $('#btnExport').addEventListener('click',()=>{
 });
 
 // diag rows
-const diag=[['Assistant hoạt động','CÓ',true],['Phiên giọng nói','SẴN SÀNG',true],['Micro','OK',true],['Nhận diện giọng nói','OK',true],['Mạng','ONLINE',true],['Google Maps','ĐÃ CÀI',true],['Vietmap Live','CHƯA CÀI',false],['GOFA','CHƯA CÀI',false],['YouTube','ĐÃ CÀI',true],['Vị trí','CÓ',true],['AI (Gemini)','SẴN SÀNG',true]];
+const diag=[['Assistant hoạt động','CÓ',true],['Phiên giọng nói','SẴN SÀNG',true],['Micro','OK',true],['Nhận diện giọng nói','OK',true],['Mạng','ONLINE',true],['Google Maps','ĐÃ CÀI',true],['Vietmap Live','CHƯA CÀI',false],['GOFA','CHƯA CÀI',false],['YouTube','ĐÃ CÀI',true],['Chrome','ĐÃ CÀI',true],['Netflix','ĐÃ CÀI',true],['FPT Play','ĐÃ CÀI',true],['Vị trí','CÓ',true],['AI (Gemini)','SẴN SÀNG',true]];
 $('#diagRows').innerHTML = diag.map(([k,v,ok])=>`<div class="row"><span>${k}</span><span class="val ${ok?'ok':'bad'}">${v}</span></div>`).join('');
 </script>
 </body>
