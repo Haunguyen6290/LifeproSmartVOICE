@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="lifepro_green_start">#E8F5E9</color>
+    <color name="lifepro_green_mid">#A5D6A7</color>
+    <color name="lifepro_green_end">#2E7D32</color>
+    <color name="lifepro_green_dark">#1B5E20</color>
+    <color name="lifepro_green_accent">#43A047</color>
+    <color name="navy">#0D2140</color>
+    <color name="navy_light">#1A3A5C</color>
+    <color name="overlay_scrim">#66000000</color>
+    <color name="white">#FFFFFF</color>
+    <color name="text_primary">#1B5E20</color>
+    <color name="text_secondary">#4A6B4A</color>
+</resources>

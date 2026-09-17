@@ -1,0 +1,102 @@
+package com.lifepro.smartvoice.ai.providers
+
+import com.lifepro.smartvoice.action.ActionRegistry
+import com.lifepro.smartvoice.ai.AiProvider
+import com.lifepro.smartvoice.intent.IntentResult
+import com.lifepro.smartvoice.intent.VoiceAction
+import com.lifepro.smartvoice.intent.VoiceContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+class GeminiProvider(
+    private val apiKey: String,
+    private val model: String = "gemini-1.5-flash"
+) : AiProvider {
+
+    override suspend fun understand(text: String, context: VoiceContext): IntentResult =
+        withContext(Dispatchers.IO) {
+            try {
+                val prompt = buildPrompt(text, context)
+                val body = JSONObject().apply {
+                    put("contents", org.json.JSONArray().apply {
+                        put(JSONObject().apply {
+                            put("parts", org.json.JSONArray().apply {
+                                put(JSONObject().put("text", prompt))
+                            })
+                        })
+                    })
+                    put("generationConfig", JSONObject().apply {
+                        put("temperature", 0.2)
+                        put("maxOutputTokens", 256)
+                        put("responseMimeType", "application/json")
+                    })
+                }
+                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey")
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("Content-Type", "application/json")
+                    doOutput = true
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                }
+                conn.outputStream.use { it.write(body.toString().toByteArray()) }
+                if (conn.responseCode != 200) return@withContext IntentResult(VoiceAction.UNKNOWN)
+                val resp = conn.inputStream.bufferedReader().readText()
+                parseResponse(resp)
+            } catch (_: Exception) {
+                IntentResult(VoiceAction.UNKNOWN)
+            }
+        }
+
+    private fun buildPrompt(text: String, context: VoiceContext): String = """
+Bạn là bộ phân tích lệnh giọng nói cho Lifepro SmartVOICE trên ô tô.
+Chỉ trả về JSON thuần, không giải thích.
+Câu nói: "$text"
+Ngôn ngữ: ${context.language}, mạng: ${if (context.networkAvailable) "có" else "không"}
+
+Chỉ dùng các action sau:
+- OPEN_APP (cần appId: youtube/googleMaps/vietmapLive/gofa/settings)
+- SEARCH_YOUTUBE (cần query)
+- SEARCH_GOOGLE (cần query)
+- NAVIGATE (cần destination, có thể kèm appId: googleMaps/vietmapLive/gofa)
+- SEARCH_PLACE (cần category, location mặc định "current", ví dụ "phở", "cây xăng", "trạm sạc VinFast")
+- PLAY_MEDIA, PAUSE_MEDIA, NEXT_MEDIA, PREVIOUS_MEDIA, VOLUME_UP, VOLUME_DOWN, MUTE, HOME, BACK, OPEN_SETTINGS
+- UNKNOWN (khi không hiểu)
+
+Ví dụ:
+"Tìm quán phở gần đây" -> {"action":"SEARCH_PLACE","category":"phở","location":"current"}
+"Dẫn đường đến Hồ Gươm" -> {"action":"NAVIGATE","destination":"Hồ Gươm"}
+Chỉ trả JSON một dòng.
+""".trimIndent()
+
+    internal fun parseResponse(json: String): IntentResult {
+        return try {
+            val root = JSONObject(json)
+            val candidates = root.optJSONArray("candidates") ?: return IntentResult(VoiceAction.UNKNOWN)
+            if (candidates.length() == 0) return IntentResult(VoiceAction.UNKNOWN)
+            val content = candidates.getJSONObject(0).optJSONObject("content") ?: return IntentResult(VoiceAction.UNKNOWN)
+            val parts = content.optJSONArray("parts") ?: return IntentResult(VoiceAction.UNKNOWN)
+            var raw = parts.getJSONObject(0).optString("text", "").trim()
+            // strip markdown fences
+            raw = raw.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+            val obj = JSONObject(raw)
+            val actionStr = obj.optString("action", "UNKNOWN")
+            val action = try { VoiceAction.valueOf(actionStr) } catch (_: Exception) { VoiceAction.UNKNOWN }
+            if (!ActionRegistry.isAllowed(action)) return IntentResult(VoiceAction.UNKNOWN)
+            IntentResult(
+                action = action,
+                appId = obj.optString("appId", null)?.takeIf { it.isNotEmpty() }
+                    ?: obj.optString("app", null)?.takeIf { it.isNotEmpty() },
+                query = obj.optString("query", null)?.takeIf { it.isNotEmpty() },
+                destination = obj.optString("destination", null)?.takeIf { it.isNotEmpty() },
+                category = obj.optString("category", null)?.takeIf { it.isNotEmpty() },
+                location = obj.optString("location", null)?.takeIf { it.isNotEmpty() }
+            )
+        } catch (_: Exception) {
+            IntentResult(VoiceAction.UNKNOWN)
+        }
+    }
+}

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lifepro SmartVOICE</string>
+    <string name="voice_idle">Nhấn nút Voice và nói</string>
+    <string name="voice_listening">Đang lắng nghe…</string>
+    <string name="voice_processing">Đang xử lý…</string>
+    <string name="voice_unknown">Tôi chưa hiểu. Bạn nói lại nhé.</string>
+    <string name="voice_offline">Hiện không có mạng, tôi chỉ làm được lệnh cơ bản như mở YouTube, tăng giảm âm lượng. Bạn thử lại khi có mạng nhé.</string>
+    <string name="voice_app_not_installed">Chưa cài %1$s, bạn cài rồi thử lại nhé.</string>
+    <string name="voice_location_unavailable">Chưa lấy được vị trí, bạn thử lại nhé.</string>
+    <string name="tab_settings">Cài đặt</string>
+    <string name="tab_diagnostics">Chẩn đoán</string>
+    <string name="settings_nav_app">App dẫn đường mặc định</string>
+    <string name="settings_tts">Phản hồi bằng giọng nói</string>
+    <string name="settings_tts_summary">Đọc khi không hiểu, mất mạng hoặc lỗi</string>
+    <string name="diag_title">Chẩn đoán SmartVOICE</string>
+    <string name="diag_assistant">Assistant hoạt động</string>
+    <string name="diag_session">Phiên giọng nói</string>
+    <string name="diag_mic">Micro</string>
+    <string name="diag_speech">Nhận diện giọng nói</string>
+    <string name="diag_network">Mạng</string>
+    <string name="diag_maps">Google Maps</string>
+    <string name="diag_vietmap">Vietmap Live</string>
+    <string name="diag_gofa">GOFA</string>
+    <string name="diag_youtube">YouTube</string>
+    <string name="diag_location">Vị trí</string>
+    <string name="diag_ai">AI (Gemini)</string>
+    <string name="diag_yes">CÓ</string>
+    <string name="diag_no">KHÔNG</string>
+    <string name="diag_ok">OK</string>
+    <string name="diag_error">LỖI</string>
+    <string name="diag_ready">SẴN SÀNG</string>
+    <string name="btn_test_mic">Thử Micro</string>
+    <string name="btn_test_speech">Thử giọng nói</string>
+    <string name="btn_test_youtube">Thử YouTube</string>
+    <string name="btn_test_maps">Thử Maps</string>
+    <string name="btn_test_nav">Thử dẫn đường</string>
+    <string name="btn_test_assistant">Thử Assistant</string>
+    <string name="btn_export_log">Xuất log</string>
+    <string name="export_log_title">Xuất log</string>
+</resources>

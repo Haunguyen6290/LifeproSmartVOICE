@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/diag_title"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="@color/lifepro_green_dark"
+            android:paddingBottom="12dp" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvDiagnostics"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:nestedScrollingEnabled="false" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Kiểm tra"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="@color/navy" />
+
+        <GridLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:columnCount="2"
+            android:rowCount="4"
+            android:layout_marginTop="8dp">
+
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnTestMic" android:text="@string/btn_test_mic" style="@style/Widget.Material3.Button.OutlinedButton" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnTestSpeech" android:text="@string/btn_test_speech" style="@style/Widget.Material3.Button.OutlinedButton" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnTestYoutube2" android:text="@string/btn_test_youtube" style="@style/Widget.Material3.Button.OutlinedButton" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnTestMaps2" android:text="@string/btn_test_maps" style="@style/Widget.Material3.Button.OutlinedButton" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnTestNav" android:text="@string/btn_test_nav" style="@style/Widget.Material3.Button.OutlinedButton" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnTestAssistant" android:text="@string/btn_test_assistant" style="@style/Widget.Material3.Button.OutlinedButton" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnExportLog" android:text="@string/btn_export_log" android:layout_columnSpan="2" android:layout_gravity="fill_horizontal" />
+        </GridLayout>
+
+        <TextView
+            android:id="@+id/tvLogPreview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="#F0F0F0"
+            android:padding="8dp"
+            android:textSize="11sp"
+            android:fontFamily="monospace"
+            android:text="Chưa có log" />
+    </LinearLayout>
+</ScrollView>
