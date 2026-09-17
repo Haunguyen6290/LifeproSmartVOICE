@@ -13,6 +13,7 @@ import com.lifepro.smartvoice.action.SearchManager
 import com.lifepro.smartvoice.action.SystemActionManager
 import com.lifepro.smartvoice.ai.providers.GeminiProvider
 import com.lifepro.smartvoice.diagnostics.CommandLogger
+import com.lifepro.smartvoice.intent.AiEngine
 import com.lifepro.smartvoice.intent.IntentEngine
 import com.lifepro.smartvoice.intent.RuleEngine
 import com.lifepro.smartvoice.intent.VoiceContext

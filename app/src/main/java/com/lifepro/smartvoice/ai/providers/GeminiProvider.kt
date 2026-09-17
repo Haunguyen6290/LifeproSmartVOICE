@@ -1,7 +1,7 @@
 package com.lifepro.smartvoice.ai.providers
 
 import com.lifepro.smartvoice.action.ActionRegistry
-import com.lifepro.smartvoice.ai.AiProvider
+import com.lifepro.smartvoice.intent.AiEngine
 import com.lifepro.smartvoice.intent.IntentResult
 import com.lifepro.smartvoice.intent.VoiceAction
 import com.lifepro.smartvoice.intent.VoiceContext
@@ -14,7 +14,7 @@ import java.net.URL
 class GeminiProvider(
     private val apiKey: String,
     private val model: String = "gemini-1.5-flash"
-) : AiProvider {
+) : AiEngine {
 
     override suspend fun understand(text: String, context: VoiceContext): IntentResult =
         withContext(Dispatchers.IO) {
