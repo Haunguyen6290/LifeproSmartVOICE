@@ -39,8 +39,8 @@ class GeminiProvider(
                     requestMethod = "POST"
                     setRequestProperty("Content-Type", "application/json")
                     doOutput = true
-                    connectTimeout = 8000
-                    readTimeout = 8000
+                    connectTimeout = 3500
+                    readTimeout = 3500
                 }
                 conn.outputStream.use { it.write(body.toString().toByteArray()) }
                 if (conn.responseCode != 200) return@withContext IntentResult(VoiceAction.UNKNOWN)

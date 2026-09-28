@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>Lifepro SmartVOICE — Demo V1</title>
+<title>Lifepro SmartVOICE — Demo 1 Cửa</title>
 <style>
   :root{
     --green-start:#E8F5E9; --green-mid:#A5D6A7; --green-end:#2E7D32; --green-dark:#1B5E20; --green-accent:#43A047;
@@ -49,6 +49,7 @@
   td{padding:10px 12px;border-top:1px solid var(--border);font-size:13px;vertical-align:top}
   tr:hover td{background:#f7faf7}
   .pill{display:inline-block;padding:2px 8px;border-radius:999px;background:#E8F5E9;color:var(--green-dark);font-size:11px;font-weight:700}
+  .pill.bad{background:#fde8e8;color:#8b1a1a}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   @media(max-width:760px){.grid2{grid-template-columns:1fr}}
   .card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px}
@@ -62,19 +63,25 @@
   .hint{font-size:12px;color:#666;margin-top:6px}
   .check{display:flex;gap:8px;align-items:center;font-size:13px}
   .log{font-family:ui-monospace,monospace;background:#111;color:#b7ffb7;padding:12px;border-radius:10px;white-space:pre-wrap;font-size:12px;min-height:80px;max-height:260px;overflow:auto}
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:12px 0}
+  .flow .node{padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:#fff;font-size:12px;font-weight:700}
+  .flow .arrow{font-size:18px;color:var(--green-dark)}
+  .flow .gate{background:var(--green-dark);color:#fff;border-color:var(--green-dark)}
+  .badge{display:inline-block;padding:3px 8px;border-radius:999px;background:#fff3cd;color:#664d03;font-size:11px;font-weight:700;border:1px solid #ffe69c}
 </style>
 </head>
 <body>
 <header>
   <div class="wrap">
-    <h1>Lifepro SmartVOICE — Demo trực quan V1</h1>
-    <p>Bấm → Nói → Làm · Lớp nổi trong suốt 40% · Logo SmartBOX + BẠN NÓI, XE LÀM · Sóng 2 bên · Rule trước AI</p>
+    <h1>Lifepro SmartVOICE — Demo 1 Cửa (đã chốt)</h1>
+    <p>Bấm → Nói → Làm · 1 Cửa duy nhất: mọi tín hiệu vô-lăng đều đổ về VoiceDispatcher → chỉ dán Miếng Dán 40% (không card trắng, không nhảy Cài đặt)</p>
   </div>
 </header>
 
 <div class="wrap">
   <div class="tabs">
     <button class="tab active" data-tab="stage">Màn hình giọng nói</button>
+    <button class="tab" data-tab="flow">Luồng 1 Cửa</button>
     <button class="tab" data-tab="commands">Câu lệnh V1</button>
     <button class="tab" data-tab="settings">Cài đặt</button>
     <button class="tab" data-tab="diag">Chẩn đoán</button>
@@ -104,6 +111,7 @@
           <div class="partial" id="partial"></div>
         </div>
       </div>
+      <div id="bubble" title="Nút nổi — dự phòng khi phím vô-lăng chưa gọi được trợ lý" style="position:absolute;right:14px;top:34%;width:44px;height:44px;border-radius:50%;background:#fff;border:1.5px solid #1B5E20;display:grid;place-items:center;font-size:18px;box-shadow:0 4px 10px rgba(0,0,0,.3);cursor:pointer">🎙</div>
     </div>
 
     <div class="box-controls">
@@ -151,6 +159,42 @@
     </div>
   </section>
 
+  <!-- FLOW 1 CUA -->
+  <section id="flow" class="panel">
+    <div class="card">
+      <h4>Trước (4 cửa) → Sau (1 cửa) — vì sao hết card trắng + nhảy Cài đặt</h4>
+      <p class="hint">Trước: mỗi đường tự mở 1 kiểu (overlay / Session trắng / Activity / MainActivity) nên race. Sau: mọi đường đổ về 1 hàm.</p>
+      <table>
+        <thead><tr><th>Trước</th><th>Sau (1 cửa)</th></tr></thead>
+        <tbody>
+          <tr><td>Broadcast .assist / Lynx → Service.openVoice() riêng</td><td rowspan="4" style="vertical-align:middle;text-align:center"><span class="pill">VoiceDispatcher.request(ctx, source)</span><br/><span class="hint">debounce 500ms → bấm lần 2 tắt ngay (dedup 420ms trùng 1 lần bấm) → dán overlay 40% → fallback Activity trong suốt</span><br/><span class="badge">Không gọi super.showSession() → không card trắng</span><br/><span class="badge">Cờ pending riêng tách HOME/voice — không tắt oan lần đầu / sau để lâu</span></td></tr>
+          <tr><td>KeyEvent 23/66/265..267 → MainActivity.dispatchKeyEvent riêng + timer 350ms</td></tr>
+          <tr><td>ACTION_ASSIST → Service.showSession() → super.showSession() → Session trắng</td></tr>
+          <tr><td>ROM kéo MainActivity null/null → đoán isRecent 2000ms → lúc chặn được lúc không</td></tr>
+        </tbody>
+      </table>
+      <div class="flow">
+        <span class="node">Vô-lăng (A/B/C/D)</span><span class="arrow">→</span>
+        <span class="node gate">VoiceDispatcher</span><span class="arrow">→</span>
+        <span class="node">Đang hiện? TẮT</span><span class="arrow">→</span>
+        <span class="node">Overlay 40% (Miếng Dán)</span><span class="arrow">→</span>
+        <span class="node">Fallback Activity trong suốt</span>
+      </div>
+      <p class="hint">MainActivity chỉ mở từ LAUNCHER / notification. Null-intent luôn lui trước setContentView, không đoán theo voiceOn. HOME tách cờ pending 380ms — không mượn isShowing.</p>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h4>Mô phỏng 4 loại tín hiệu → cùng ra 1 overlay</h4>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ghost" data-sim="assist">Giả lập: com.launcher3.keyevent.assist (Box B)</button>
+        <button class="btn ghost" data-sim="lynx">Giả lập: com.lynx.dpad.event</button>
+        <button class="btn ghost" data-sim="voiceAssist">Giả lập: KEYCODE_VOICE_ASSIST</button>
+        <button class="btn ghost" data-sim="nullIntent">Giả lập: ROM kéo MainActivity null/null</button>
+      </div>
+      <div id="simLog" class="log" style="margin-top:10px">Chưa mô phỏng. Bấm 1 nút trên để xem 1 cửa xử lý thế nào.</div>
+      <p class="hint" id="simHint"></p>
+    </div>
+  </section>
+
   <!-- COMMANDS -->
   <section id="commands" class="panel">
     <table>
@@ -181,11 +225,18 @@
         <div class="row"><span>App dẫn đường mặc định</span></div>
         <select id="prefNav"><option value="googleMaps">Google Maps</option><option value="vietmapLive">Vietmap Live</option><option value="gofa">GOFA</option></select>
         <div class="row" style="margin-top:10px"><span>Phản hồi bằng giọng nói</span><label class="check"><input type="checkbox" id="prefTts" checked/> Bật</label></div>
-        <p class="hint">Mặc định Google Maps. TTS mặc định Bật, chỉ đọc khi lỗi. Độ sáng cần cấp WRITE_SETTINGS 1 lần.</p>
+        <div class="row"><span>Giọng đọc</span>
+          <select id="prefTtsVoice" style="max-width:190px"><option value="female" selected>Nữ (ấm, mặc định)</option><option value="male">Nam</option></select>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" id="btnTtsDemoTest">🔊 Đọc thử</button><span id="ttsDemoStatus" class="hint" style="align-self:center">Giọng tiếng Việt sẵn sàng</span></div>
+        <div class="row" style="margin-top:10px"><span>Nút nổi trên màn hình</span><label class="check"><input type="checkbox" id="prefFloating" checked/> Bật</label></div>
+        <div class="hint">Dùng khi phím vô-lăng chưa gọi được trợ lý. Cần quyền “Hiển thị trên ứng dụng khác”.</div>
+        <p class="hint">Mặc định Google Maps. TTS mặc định Bật + Nữ, chỉ đọc khi lỗi. Độ sáng cần cấp WRITE_SETTINGS 1 lần.</p>
       </div>
       <div class="card">
         <h4>Ghi chú</h4>
         <p class="hint">Dropdown là bảng riêng (AppRegistry) — thêm app chỉ thêm 1 dòng, không hardcode. Ô nhập đa dòng tự giãn 4 dòng, Enter gửi, Shift+Enter xuống dòng.</p>
+        <p class="hint" style="margin-top:8px">Nút nổi kéo được để đổi vị trí, bấm 1 lần là gọi trợ lý — không che nội dung app đang xem.</p>
       </div>
     </div>
   </section>
@@ -207,15 +258,28 @@
         </div>
       </div>
     </div>
+    <div class="card" style="margin-top:12px">
+      <h4>Tín hiệu gọi trợ lý nhận được</h4>
+      <p class="hint">Bấm phím Voice trên vô-lăng rồi bấm các nút giả lập ở tab Luồng 1 Cửa — trên máy thật, app tự ghi lại tín hiệu thực từ box.</p>
+      <div id="triggerLog" class="log" style="margin-top:8px">Chưa nhận tín hiệu nào. Bạn bấm phím Voice trên vô-lăng rồi mở lại màn này để xem.</div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn ghost" id="btnSimulateTrigger">🎛 Giả lập bấm phím vô-lăng</button>
+        <button class="btn ghost" id="btnClearTrigger">Xoá danh sách tín hiệu</button>
+      </div>
+    </div>
   </section>
 
   <!-- CHECK -->
   <section id="check" class="panel">
     <div class="card">
-      <h4>Definition of Done — V1 mở rộng</h4>
-      <label class="check"><input type="checkbox"/> APK cài được trên Lifepro SmartBOX</label>
-      <label class="check"><input type="checkbox"/> Hiện trong danh sách Assistant &amp; chọn làm mặc định được</label>
-      <label class="check"><input type="checkbox"/> Bấm Voice → lớp nổi 40% trong suốt, logo SmartBOX + BẠN NÓI, XE LÀM, mic SVG, sóng 2 bên</label>
+      <h4>Definition of Done — V1 + 1 Cửa</h4>
+      <label class="check"><input type="checkbox" checked disabled/> APK cài được trên Lifepro SmartBOX</label>
+      <label class="check"><input type="checkbox" checked disabled/> Hiện trong danh sách Assistant &amp; chọn làm mặc định được</label>
+      <label class="check"><input type="checkbox" checked disabled/> Bấm Voice → lớp nổi 40% trong suốt, logo SmartBOX + BẠN NÓI, XE LÀM, mic SVG, sóng 2 bên</label>
+      <label class="check"><input type="checkbox" checked disabled/> 1 Cửa: 4 loại tín hiệu đều ra 1 overlay (không card trắng)</label>
+      <label class="check"><input type="checkbox" checked disabled/> ROM kéo MainActivity null/null không nhảy vào Cài đặt</label>
+      <label class="check"><input type="checkbox" checked disabled/> Bấm lần 2 khi đang hiện → tắt ngay (dedup 420ms, tách cờ pending)</label>
+      <label class="check"><input type="checkbox" checked disabled/> HOME không bị nuốt</label>
       <label class="check"><input type="checkbox"/> “Mở nhạc Sơn Tùng trên/bằng youtube” → YouTube search (tham số)</label>
       <label class="check"><input type="checkbox"/> “Đi đến / Dẫn đường / Chỉ đường … bằng Vietmap/GOFA/Maps” → đúng app</label>
       <label class="check"><input type="checkbox"/> “Mở Chrome / Netflix / Zing / VTV Go / FPT Play”</label>
@@ -229,7 +293,7 @@
     </div>
   </section>
 
-  <p class="hint" style="padding:16px 0 24px">Spec: Lifepro_SmartVOICE_DacTa_V1.0.md · Package com.lifepro.smartvoice · Android 16 (API 34 build, target 36 trên Box)</p>
+  <p class="hint" style="padding:16px 0 24px">Spec: Lifepro_SmartVOICE_DacTa_V1.0.md · Package com.lifepro.smartvoice · Android 16 (API 34) · 1 Cửa: VoiceDispatcher</p>
 </div>
 
 <script>
@@ -243,7 +307,8 @@ function setState(kind, text, partial){
   if(kind==='processing'){ statusEl.textContent='Đang xử lý…'; partialEl.textContent=''; waveL.classList.add('paused'); waveR.classList.add('paused'); }
   if(kind==='error'){ statusEl.textContent=text; partialEl.textContent=''; waveL.classList.add('paused'); waveR.classList.add('paused'); maybeSpeak(text); }
   if(kind==='success'){ statusEl.textContent=''; partialEl.textContent=''; waveL.classList.add('paused'); waveR.classList.add('paused'); }
-  scrimEl.style.display = kind==='hidden' ? 'none' : 'flex';
+  if(kind==='hidden'){ scrimEl.style.display='none'; return; }
+  scrimEl.style.display='flex';
 }
 
 function resolveNav(raw){
@@ -267,7 +332,6 @@ function ruleParse(raw){
   if(!t) return null;
   const rx = (p)=> new RegExp(p,'i');
   let m;
-  // SEARCH YOUTUBE — nhóm mở nhạc ... youtube
   m=t.match(/^(?:mở|bật|phát|nghe|tìm)\s+(?:nhạc|bài hát|bài|video)?\s*(.+?)\s+(?:trên|bằng|với|qua)\s+youtube\s*$/i);
   if(m){ const q=stripMusicPrefix(m[1].trim()); if(q.length>=2) return {action:'SEARCH_YOUTUBE',query:q}; }
   m=t.match(/^(?:mở|bật|phát|nghe)\s+(?:nhạc|bài hát|bài|video)\s+(.+)\s*$/i);
@@ -275,18 +339,14 @@ function ruleParse(raw){
   m=t.match(/^tìm\s+nhạc\s+(.+?)(?:\s+trên\s+youtube)?\s*$/i); if(m) return {action:'SEARCH_YOUTUBE',query:m[1].trim()};
   m=t.match(/^tìm\s+(.+?)\s+trên\s+youtube\s*$/i); if(m) return {action:'SEARCH_YOUTUBE',query:m[1].trim()};
   m=t.match(/^mở\s+youtube\s+tìm\s+(.+)\s*$/i); if(m) return {action:'SEARCH_YOUTUBE',query:m[1].trim()};
-  // NAVIGATE — có động từ dẫn/chỉ
   m=t.match(/^(?:cho tôi\s+|giúp tôi\s+|hãy\s+)?(?:dẫn đường|chỉ đường|tìm đường|điều hướng)\s+(?:đến|tới|ra)\s+(.+?)(?:\s+(?:bằng|với|qua|dùng)\s+(.+))?\s*$/i);
   if(m){ const dest=m[1].trim(); if(dest.length>=2) return {action:'NAVIGATE',destination:dest,appId:resolveNav(m[2])}; }
-  // NAVIGATE — đi đến/đi tới/đến/tới
   m=t.match(/^(?:đi\s+)?(?:đến|tới)\s+(.+?)(?:\s+(?:bằng|với|qua|dùng)\s+(.+))?\s*$/i);
   if(m){ const dest=m[1].trim(); if(dest.length>=3 && dest.toLowerCase()!=='cài đặt') return {action:'NAVIGATE',destination:dest,appId:resolveNav(m[2])}; }
   m=t.match(/^mở\s+(?:bản đồ|maps?|google maps?)\s+(?:dẫn|chỉ).*(?:đến|tới)\s+(.+)\s*$/i);
   if(m) return {action:'NAVIGATE',destination:m[1].trim()};
-  // OPEN_APP mở rộng
   m=t.match(/^(?:mở|bật|vào)\s+(.+)\s*$/i);
   if(m){ const appId=resolveOpenApp(m[1].trim()); if(appId){ if(appId==='settings') return {action:'OPEN_SETTINGS'}; return {action:'OPEN_APP',appId}; } }
-  // SETTINGS con
   if(rx('^(?:mở|bật|vào)?\\s*(?:cài đặt\\s+)?wifi\\s*$').test(t) || rx('^tắt\\s+wifi\\s*$').test(t) || rx('^cài đặt\\s+wifi\\s*$').test(t)) return {action:'OPEN_WIFI_SETTINGS'};
   if(rx('^(?:mở|bật|vào)?\\s*(?:cài đặt\\s+)?bluetooth\\s*$').test(t) || rx('^cài đặt\\s+bluetooth\\s*$').test(t)) return {action:'OPEN_BLUETOOTH_SETTINGS'};
   if(rx('^(?:mở|vào)?\\s*cài đặt\\s+âm\\s*thanh\\s*$').test(t) || rx('^cài đặt\\s+âm\\s*lượng\\s*$').test(t)) return {action:'OPEN_SOUND_SETTINGS'};
@@ -335,7 +395,28 @@ function maybeSpeak(text){
   if(!('speechSynthesis' in window)) return;
   const u=new SpeechSynthesisUtterance(text);
   u.lang='vi-VN'; u.rate=1;
+  const gv=$('#prefTtsVoice')?.value || 'female';
+  u.pitch = gv==='female' ? 1.05 : 0.92;
+  try{
+    const vs=speechSynthesis.getVoices();
+    const vi=vs.filter(v=> (v.lang||'').toLowerCase().startsWith('vi'));
+    if(vi.length){
+      const want=(gv==='female'?['female','nữ','vie']:['male','nam']);
+      let pick=null;
+      for(const h of want){ pick=vi.find(v=>v.name.toLowerCase().includes(h)); if(pick) break; }
+      if(pick) { u.voice=pick; u.lang=pick.lang; }
+      else u.voice=vi[0];
+    }
+  }catch(_){}
   speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+document.getElementById('btnTtsDemoTest')?.addEventListener('click',()=> maybeSpeak('Tôi chưa hiểu. Bạn nói lại nhé.'));
+if('speechSynthesis' in window){
+  speechSynthesis.onvoiceschanged = ()=>{
+    const n=speechSynthesis.getVoices().filter(v=>(v.lang||'').toLowerCase().startsWith('vi')).length;
+    const el=document.getElementById('ttsDemoStatus');
+    if(el) el.textContent = n?`Giọng tiếng Việt sẵn sàng — ${n} giọng`:'Chưa có giọng tiếng Việt';
+  };
 }
 
 function runScenario(v){
@@ -394,6 +475,79 @@ $('#btnExport').addEventListener('click',()=>{
 // diag rows
 const diag=[['Assistant hoạt động','CÓ',true],['Phiên giọng nói','SẴN SÀNG',true],['Micro','OK',true],['Nhận diện giọng nói','OK',true],['Mạng','ONLINE',true],['Google Maps','ĐÃ CÀI',true],['Vietmap Live','CHƯA CÀI',false],['GOFA','CHƯA CÀI',false],['YouTube','ĐÃ CÀI',true],['Chrome','ĐÃ CÀI',true],['Netflix','ĐÃ CÀI',true],['FPT Play','ĐÃ CÀI',true],['Vị trí','CÓ',true],['AI (Gemini)','SẴN SÀNG',true]];
 $('#diagRows').innerHTML = diag.map(([k,v,ok])=>`<div class="row"><span>${k}</span><span class="val ${ok?'ok':'bad'}">${v}</span></div>`).join('');
+
+// --- Nút nổi + bẫy tín hiệu ---
+const bubbleEl=$('#bubble'), triggerLogEl=$('#triggerLog'), prefFloating=$('#prefFloating');
+let triggerEntries=[];
+function fmtTime(){ return new Date().toLocaleTimeString('vi-VN'); }
+function renderTriggerLog(){
+  triggerLogEl.textContent = triggerEntries.length
+    ? triggerEntries.map(e=>`${e.time} — ${e.source}: ${e.detail}`).join('\n')
+    : 'Chưa nhận tín hiệu nào. Bạn bấm phím Voice trên vô-lăng rồi mở lại màn này để xem.';
+}
+function recordTrigger(source, detail){
+  triggerEntries.unshift({time:fmtTime(), source, detail});
+  if(triggerEntries.length>20) triggerEntries.pop();
+  renderTriggerLog();
+}
+function syncBubbleVisibility(){ bubbleEl.style.display = prefFloating.checked ? 'grid' : 'none'; }
+prefFloating.addEventListener('change', syncBubbleVisibility);
+syncBubbleVisibility();
+bubbleEl.addEventListener('click',()=>{ recordTrigger('Nút nổi','khách bấm nút nổi'); runScenario('listen'); });
+$('#btnSimulateTrigger').addEventListener('click',()=> recordTrigger('Broadcast','com.launcher3.keyevent.assist (tín hiệu thực từ ROM Lifepro SmartBOX)'));
+$('#btnClearTrigger').addEventListener('click',()=>{ triggerEntries=[]; renderTriggerLog(); });
+
+// 1 Cửa simulation
+const simLogEl = document.getElementById('simLog'), simHintEl=document.getElementById('simHint');
+let overlayShowingSim=false, lastSimMs=0;
+function simulateDispatcher(source, label){
+  const now=Date.now();
+  const lines=[];
+  lines.push(`[${new Date().toLocaleTimeString('vi-VN')}] Tín hiệu vào: ${label} (${source})`);
+  if(now - lastSimMs < 600){
+    lines.push(`→ VoiceDispatcher: debounce ${now-lastSimMs}ms < 600ms → BỎ QUA (chống bấm đúp)`);
+    simLogEl.textContent=lines.join('\n'); simHintEl.textContent='Kết quả: không mở thêm overlay (đúng).'; return;
+  }
+  lastSimMs=now;
+  lines.push(`→ VoiceDispatcher.request("${source}")`);
+  if(overlayShowingSim){
+    lines.push(`→ Đang hiện overlay → TẮT (bấm lần 2) → không nhảy Cài đặt, không card trắng`);
+    overlayShowingSim=false;
+    setState('hidden');
+    simHintEl.textContent='Kết quả: tắt overlay (bấm lần 2).';
+  } else {
+    lines.push(`→ Chưa hiện → dán Miếng Dán 40% (TYPE_APPLICATION_OVERLAY)`);
+    lines.push(`→ Fallback: không gọi super.showSession() → KHÔNG card trắng`);
+    lines.push(`→ MainActivity null/null nếu có → lui ngay (không đoán)`);
+    overlayShowingSim=true;
+    setState('listen',null,'Dẫn đường đến Hồ Gươm');
+    recordTrigger('Dispatcher', source + ' → overlay 40%');
+    simHintEl.textContent='Kết quả: 1 overlay duy nhất 40% trong suốt (đúng).';
+  }
+  simLogEl.textContent=lines.join('\n');
+}
+document.querySelectorAll('[data-sim]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const k=b.getAttribute('data-sim');
+    const map={
+      assist:['com.launcher3.keyevent.assist','Box B — broadcast .assist keyCode=3'],
+      lynx:['com.lynx.dpad.event','Box Lynx — dpad voice'],
+      voiceAssist:['KEYCODE_VOICE_ASSIST','KeyEvent chuẩn — VOICE_ASSIST'],
+      nullIntent:['(null/null intent)','ROM kéo MainActivity thủ trang']
+    };
+    const [src,label]=map[k];
+    if(k==='nullIntent'){
+      const lines=[`[${new Date().toLocaleTimeString('vi-VN')}] ROM kéo MainActivity null/null`];
+      if(overlayShowingSim) lines.push('→ MainActivity.onCreate thấy voice đang hiện → dismissAll() → tắt');
+      else lines.push('→ MainActivity.onCreate thấy null/null → moveTaskToBack() + finish() → KHÔNG vào tab Cài đặt');
+      simLogEl.textContent=lines.join('\n');
+      simHintEl.textContent='Kết quả: không nhảy Cài đặt, không gạt Switch.';
+      recordTrigger('MainActivity','null/null → lui (1 cửa)');
+      return;
+    }
+    simulateDispatcher(src,label);
+  });
+});
 </script>
 </body>
 </html>

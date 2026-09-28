@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#F5F9F5">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="@color/lifepro_green_dark"
+        app:titleTextColor="@color/white"
+        app:title="Thử Voice (không cần Assistant)" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true"
+        android:padding="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <com.lifepro.smartvoice.ui.VoiceSessionOverlayView
+                android:id="@+id/voiceOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Gõ câu lệnh tiếng Việt rồi bấm Gửi — chạy đúng Rule → Action, không phụ thuộc ROLE_ASSISTANT. Dùng để test trên emulator và box thật khi bấm vô-lăng chưa gọi được."
+                android:textSize="12sp"
+                android:textColor="#666666" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                app:boxBackgroundMode="outline"
+                app:hintEnabled="true"
+                android:hint="Nhập lệnh, ví dụ: mở youtube nhạc Sơn Tùng">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etDebugInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minLines="2"
+                    android:maxLines="4"
+                    android:inputType="textMultiLine|textCapSentences"
+                    android:imeOptions="actionSend"
+                    android:gravity="top|start"
+                    android:background="@android:color/transparent" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="8dp">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDebugSend"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Gửi (Enter)" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDebugClose"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="Đóng" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvDebugResult"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="#ECEFF1"
+                android:padding="10dp"
+                android:textSize="12sp"
+                android:fontFamily="monospace"
+                android:text="Kết quả sẽ hiện ở đây" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Mẹo adb: adb shell am start -n com.lifepro.smartvoice/.DebugVoiceActivity --es text &quot;mở youtube&quot;"
+                android:textSize="11sp"
+                android:textColor="#8A8A8A"
+                android:fontFamily="monospace" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

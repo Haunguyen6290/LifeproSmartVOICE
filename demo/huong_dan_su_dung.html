@@ -1,0 +1,519 @@
+<title>Sổ tay Lifepro SmartVOICE</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Be+Vietnam+Pro:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --ground: #F3F6F8;
+    --surface: #FFFFFF;
+    --surface-2: #EAF0F4;
+    --ink: #10222F;
+    --muted: #576B7A;
+    --line: #D6E0E7;
+    --navy: #0E2A47;
+    --navy-ink: #FFFFFF;
+    --accent: #1C8A4E;
+    --accent-soft: #E4F3EA;
+    --accent-line: #A9DBBE;
+    --warn: #9A5B08;
+    --warn-soft: #FBEFDC;
+    --warn-line: #E8CFA4;
+    --shadow: 0 1px 2px rgba(16, 34, 47, .06), 0 8px 24px rgba(16, 34, 47, .06);
+  }
+  :root:not([data-theme="light"]) {
+    @media (prefers-color-scheme: dark) {
+      --ground: #0A151E;
+      --surface: #12232F;
+      --surface-2: #1A2F3D;
+      --ink: #E9F0F5;
+      --muted: #9CB0BE;
+      --line: #23404F;
+      --navy: #17384F;
+      --navy-ink: #F2F8FC;
+      --accent: #4CC482;
+      --accent-soft: #123528;
+      --accent-line: #245C42;
+      --warn: #EFB663;
+      --warn-soft: #36280F;
+      --warn-line: #5A431B;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .3);
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #0A151E;
+    --surface: #12232F;
+    --surface-2: #1A2F3D;
+    --ink: #E9F0F5;
+    --muted: #9CB0BE;
+    --line: #23404F;
+    --navy: #17384F;
+    --navy-ink: #F2F8FC;
+    --accent: #4CC482;
+    --accent-soft: #123528;
+    --accent-line: #245C42;
+    --warn: #EFB663;
+    --warn-soft: #36280F;
+    --warn-line: #5A431B;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .3);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+    line-height: 1.55;
+  }
+  .wrap {
+    max-width: 880px;
+    margin: 0 auto;
+    padding-inline: 20px;
+    padding-block: 28px 64px;
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+  }
+  h1, h2, h3 {
+    font-family: "Archivo", "Segoe UI", system-ui, sans-serif;
+    text-wrap: balance;
+    margin: 0;
+  }
+  a { color: var(--accent); }
+
+  /* ---------- Header ---------- */
+  .hero {
+    background: linear-gradient(160deg, var(--navy), #0A1F35 70%);
+    color: var(--navy-ink);
+    border-radius: 20px;
+    padding: 28px 24px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .hero .eyebrow {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #8FD6AE;
+  }
+  .hero h1 { font-size: 28px; font-weight: 700; }
+  .hero p { margin: 0; color: #C9D9E3; font-size: 15px; max-width: 58ch; }
+
+  /* ---------- Section shell ---------- */
+  section { display: flex; flex-direction: column; gap: 16px; }
+  .section-head { display: flex; flex-direction: column; gap: 4px; }
+  .section-head h2 { font-size: 21px; font-weight: 700; }
+  .section-head .sub { color: var(--muted); font-size: 14.5px; }
+
+  /* ---------- 3 buoc ---------- */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+  @media (max-width: 640px) { .steps { grid-template-columns: 1fr; } }
+  .step {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px 16px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .step .num {
+    width: 34px; height: 34px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Archivo", sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .step h3 { font-size: 16.5px; font-weight: 600; }
+  .step p { margin: 0; color: var(--muted); font-size: 14px; }
+
+  /* ---------- Bang lenh ---------- */
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; min-width: 480px; }
+  thead th {
+    background: var(--navy);
+    color: var(--navy-ink);
+    text-align: left;
+    font-family: "Archivo", sans-serif;
+    font-weight: 600;
+    font-size: 13.5px;
+    letter-spacing: .01em;
+    padding: 12px 16px;
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+    vertical-align: top;
+  }
+  tbody tr:nth-child(even) { background: var(--surface-2); }
+  .say {
+    display: inline-block;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-line);
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 3px 10px;
+    font-size: 13.5px;
+    margin: 2px 4px 2px 0;
+    white-space: nowrap;
+  }
+  .say::before { content: "“"; color: var(--accent); }
+  .say::after { content: "”"; color: var(--accent); }
+  td .note { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
+
+  /* ---------- Card danh sach app ---------- */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+
+  /* ---------- Cai dat ---------- */
+  .settings-list { display: flex; flex-direction: column; gap: 12px; }
+  .setting-row {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .setting-row .icon {
+    flex: 0 0 auto;
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .setting-row .body { display: flex; flex-direction: column; gap: 3px; }
+  .setting-row .body h3 { font-size: 15.5px; font-weight: 600; }
+  .setting-row .body p { margin: 0; color: var(--muted); font-size: 14px; }
+
+  /* ---------- Xu ly su co ---------- */
+  .faq { display: flex; flex-direction: column; gap: 10px; }
+  .faq-item {
+    background: var(--warn-soft);
+    border: 1px solid var(--warn-line);
+    border-radius: 14px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .faq-item .q { font-weight: 600; font-size: 15px; color: var(--ink); }
+  .faq-item .q .mark { color: var(--warn); margin-right: 6px; }
+  .faq-item .a { margin: 0; color: var(--ink); font-size: 14px; }
+  .faq-item .a b { color: var(--warn); }
+
+  /* ---------- Meo noi ---------- */
+  .tips {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  @media (max-width: 640px) { .tips { grid-template-columns: 1fr; } }
+  .tip {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+    font-size: 14px;
+  }
+  .tip b { display: block; margin-bottom: 4px; color: var(--accent); font-size: 13.5px; text-transform: uppercase; letter-spacing: .03em; }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+</style>
+
+<div class="wrap">
+
+  <div class="hero">
+    <div class="eyebrow">Sổ tay dùng nhanh</div>
+    <h1>Lifepro SmartVOICE</h1>
+    <p>Trợ lý giọng nói cho ô tô. Không cần bấm nhiều nút, không cần nhìn màn hình — chỉ cần bấm một nút rồi nói câu mình muốn.</p>
+  </div>
+
+  <section>
+    <div class="section-head">
+      <h2>Dùng trong 3 bước</h2>
+      <div class="sub">Làm đúng 3 bước này cho mọi việc, từ bật nhạc đến dẫn đường.</div>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <span class="num">1</span>
+        <h3>BẤM</h3>
+        <p>Bấm nút trợ lý trên vô-lăng (hoặc nút nổi trên màn hình nếu xe không có nút riêng).</p>
+      </div>
+      <div class="step">
+        <span class="num">2</span>
+        <h3>NÓI</h3>
+        <p>Chờ nghe tiếng "tít" hoặc thấy lớp xanh hiện lên, rồi nói câu lệnh — nói tự nhiên như nói với người.</p>
+      </div>
+      <div class="step">
+        <span class="num">3</span>
+        <h3>LÀM</h3>
+        <p>App tự làm theo: mở app, bật nhạc, dẫn đường... App còn đọc lại kết quả cho biết.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>🧭 Dẫn đường</h2>
+      <div class="sub">Nói tên điểm đến — không cần nói đúng từng chữ, app hiểu nhiều cách nói khác nhau.</div>
+    </div>
+    <div class="table-card">
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Muốn làm gì</th><th>Nói thế nào</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Dẫn đường tới một nơi</td>
+              <td>
+                <span class="say">dẫn đường tới bến xe Mỹ Đình</span>
+                <span class="say">đi tới 15 Nguyễn Trãi</span>
+                <span class="say">chở tôi đến sân bay Nội Bài</span>
+              </td>
+            </tr>
+            <tr>
+              <td>Nói rõ đi từ đâu tới đâu</td>
+              <td><span class="say">từ đây đến Hồ Gươm</span>
+                <span class="note">Dùng khi muốn app tính đường từ một điểm khác, không phải vị trí xe hiện tại.</span>
+              </td>
+            </tr>
+            <tr>
+              <td>Chọn đúng app bản đồ muốn dùng</td>
+              <td><span class="say">dẫn đường tới chợ Bến Thành bằng Vietmap</span>
+                <span class="note">Thêm "bằng ___" ở cuối câu. Không nói thì app tự dùng app đã chọn trong Cài đặt.</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>📍 Tìm chỗ gần xe</h2>
+      <div class="sub">Hỏi tìm loại chỗ nào, app tự tìm quanh vị trí xe đang đứng.</div>
+    </div>
+    <div class="table-card">
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Muốn tìm gì</th><th>Nói thế nào</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Đổ xăng, sạc điện, sửa xe</td>
+              <td><span class="say">tìm cây xăng gần đây</span><span class="say">tìm trạm sạc</span><span class="say">tìm gara sửa xe</span></td>
+            </tr>
+            <tr>
+              <td>Ăn uống, nghỉ ngơi</td>
+              <td><span class="say">tìm quán ăn gần đây</span><span class="say">tìm quán cà phê</span><span class="say">tìm khách sạn</span><span class="say">tìm trạm dừng nghỉ</span></td>
+            </tr>
+            <tr>
+              <td>Việc vặt trên đường</td>
+              <td><span class="say">tìm ATM</span><span class="say">tìm nhà thuốc</span><span class="say">tìm nhà vệ sinh</span><span class="say">tìm bãi đỗ xe</span><span class="say">tìm chỗ rửa xe</span></td>
+            </tr>
+            <tr>
+              <td>Tìm ở một khu vực khác (không phải quanh xe)</td>
+              <td><span class="say">tìm quán ăn ở Cầu Giấy</span>
+                <span class="note">Thêm "ở ___" vào cuối câu.</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>🎵 Nghe nhạc, xem video</h2>
+      <div class="sub">Nói tên bài hát hoặc ca sĩ, app tự mở YouTube tìm và phát.</div>
+    </div>
+    <div class="table-card">
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Muốn làm gì</th><th>Nói thế nào</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Nghe một bài / ca sĩ cụ thể</td>
+              <td><span class="say">mở nhạc Sơn Tùng</span><span class="say">phát bài Nơi này có anh</span><span class="say">nghe nhạc Bolero</span></td>
+            </tr>
+            <tr>
+              <td>Tìm trên YouTube</td>
+              <td><span class="say">tìm Sơn Tùng trên YouTube</span></td>
+            </tr>
+            <tr>
+              <td>Điều khiển lúc đang nghe</td>
+              <td><span class="say">phát</span><span class="say">dừng</span><span class="say">bài tiếp theo</span><span class="say">bài trước</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>📱 Mở app khác</h2>
+      <div class="sub">Nói "mở" hoặc "bật" cộng với tên app.</div>
+    </div>
+    <div class="table-card">
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Muốn làm gì</th><th>Nói thế nào</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Mở một app</td>
+              <td><span class="say">mở YouTube</span><span class="say">mở Zalo</span><span class="say">bật Zing MP3</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="chips">
+      <span class="chip">YouTube</span><span class="chip">Google Maps</span><span class="chip">Vietmap Live</span>
+      <span class="chip">GOFA</span><span class="chip">Chrome</span><span class="chip">Netflix</span>
+      <span class="chip">Zing MP3</span><span class="chip">VTV Go</span><span class="chip">FPT Play</span>
+      <span class="chip">Spotify</span><span class="chip">Cài đặt</span>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>🔊 Âm lượng & độ sáng</h2>
+      <div class="sub">Chỉnh nhanh bằng giọng nói, không cần dò nút vật lý khi đang lái.</div>
+    </div>
+    <div class="table-card">
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Muốn làm gì</th><th>Nói thế nào</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Tăng / giảm âm lượng</td>
+              <td><span class="say">tăng âm lượng</span><span class="say">to lên</span><span class="say">giảm âm lượng</span><span class="say">nhỏ lại</span></td>
+            </tr>
+            <tr>
+              <td>To nhất / nhỏ nhất / tắt tiếng</td>
+              <td><span class="say">âm lượng tối đa</span><span class="say">âm lượng nhỏ nhất</span><span class="say">tắt tiếng</span></td>
+            </tr>
+            <tr>
+              <td>Tăng / giảm độ sáng màn hình</td>
+              <td><span class="say">tăng độ sáng</span><span class="say">sáng lên</span><span class="say">tối đi</span><span class="say">giảm độ sáng</span></td>
+            </tr>
+            <tr>
+              <td>Sáng nhất / tối nhất</td>
+              <td><span class="say">màn hình sáng nhất</span><span class="say">tối nhất</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>⚙️ Chỉnh trong Cài đặt</h2>
+      <div class="sub">Vào app Lifepro SmartVOICE trên màn hình chính để chỉnh những thứ này.</div>
+    </div>
+    <div class="settings-list">
+      <div class="setting-row">
+        <span class="icon">🗺️</span>
+        <div class="body">
+          <h3>App bản đồ mặc định</h3>
+          <p>Chọn Google Maps, Vietmap Live hay GOFA để dùng khi không nói rõ tên app trong câu lệnh.</p>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="icon">🔈</span>
+        <div class="body">
+          <h3>Đọc kết quả bằng giọng nói</h3>
+          <p>Tắt / mở việc app đọc lại câu trả lời. Chọn giọng Nữ hoặc Nam.</p>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="icon">🔵</span>
+        <div class="body">
+          <h3>Nút nổi trên màn hình</h3>
+          <p>Nút tròn dự phòng để bấm gọi trợ lý khi vô-lăng không có nút riêng hoặc nút vô-lăng không nhận tín hiệu.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>🛠️ Gặp trục trặc thì làm sao</h2>
+    </div>
+    <div class="faq">
+      <div class="faq-item">
+        <div class="q"><span class="mark">•</span>Bấm nút mà không thấy gì xảy ra</div>
+        <p class="a">Chờ 1-2 giây. Nếu vẫn không thấy, thử bấm nút nổi trên màn hình thay cho nút vô-lăng. Nếu nút nổi cũng không có, vào <b>Cài đặt</b> mở lại mục "Nút nổi trên màn hình".</p>
+      </div>
+      <div class="faq-item">
+        <div class="q"><span class="mark">•</span>App không nghe ra mình nói gì / báo "không nhận được giọng nói"</div>
+        <p class="a">Nói chậm và rõ hơn, tắt quạt gió to hoặc hạ nhạc trước khi nói. Nói xong đợi app tự đóng, không cần bấm gì thêm.</p>
+      </div>
+      <div class="faq-item">
+        <div class="q"><span class="mark">•</span>App không đọc trả lời bằng giọng nói</div>
+        <p class="a">Vào <b>Cài đặt</b> kiểm tra mục đọc kết quả có đang mở không. Nếu máy báo "chưa có giọng tiếng Việt", cần cài thêm gói giọng tiếng Việt cho máy (vào Cài đặt hệ thống → Trợ năng / Chuyển văn bản thành giọng nói).</p>
+      </div>
+      <div class="faq-item">
+        <div class="q"><span class="mark">•</span>Bảo dẫn đường nhưng báo "chưa cài app bản đồ"</div>
+        <p class="a">Kiểm tra máy đã cài app bản đồ đó chưa (Google Maps / Vietmap Live / GOFA). Nếu đã cài mà vẫn báo thiếu, đổi sang app bản đồ khác trong câu nói, ví dụ thêm "bằng Google Maps".</p>
+      </div>
+      <div class="faq-item">
+        <div class="q"><span class="mark">•</span>Nói tên chỗ mà app không hiểu, mở nhầm chỗ khác</div>
+        <p class="a">Nói lại đầy đủ và rõ tên địa điểm hơn, tránh nói tắt. Ví dụ nói "bến xe Mỹ Đình" thay vì chỉ nói "Mỹ Đình".</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>💡 Mẹo nói chuyện với app</h2>
+    </div>
+    <div class="tips">
+      <div class="tip"><b>Nói tự nhiên</b>Không cần nói đúng khuôn mẫu. "dẫn tôi tới", "đi tới", "chở tôi đến" — app hiểu hết.</div>
+      <div class="tip"><b>Một câu, một việc</b>Nói xong việc này rồi bấm nút lại cho việc tiếp theo, đừng ghép nhiều việc vào một câu.</div>
+      <div class="tip"><b>Nói rõ chữ cuối câu</b>App chờ khoảng nửa giây im lặng để biết mình đã nói xong — đừng ngắt câu giữa đường.</div>
+      <div class="tip"><b>Không cần hô to</b>Micro đủ nhạy để nghe giọng nói bình thường, hô to chỉ làm tiếng bị méo.</div>
+    </div>
+  </section>
+
+  <footer>Lifepro SmartVOICE — Tài liệu hướng dẫn dùng cho lái xe</footer>
+
+</div>

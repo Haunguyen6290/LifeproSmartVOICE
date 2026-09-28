@@ -73,11 +73,11 @@ class RuleEngineTest {
 
     @Test fun navigate_default() {
         assertEquals(VoiceIntent.Navigate("sân bay Nội Bài"), rule.parse("dẫn đường đến sân bay Nội Bài"))
-        assertEquals(VoiceIntent.Navigate("Hồ Gươm"), rule.parse("chỉ đường đến Hồ Gươm"))
+        assertEquals(VoiceIntent.Navigate("Hồ Gươm", previewOnly = true), rule.parse("chỉ đường đến Hồ Gươm"))
     }
 
     @Test fun navigate_variants() {
-        assertEquals(VoiceIntent.Navigate("Hồ Gươm", "vietmapLive"), rule.parse("chỉ đường tới Hồ Gươm bằng vietmap live"))
+        assertEquals(VoiceIntent.Navigate("Hồ Gươm", "vietmapLive", previewOnly = true), rule.parse("chỉ đường tới Hồ Gươm bằng vietmap live"))
         assertEquals(VoiceIntent.Navigate("123 Trần Duy Hưng"), rule.parse("đi đến 123 Trần Duy Hưng"))
         assertEquals(VoiceIntent.Navigate("Hồ Gươm"), rule.parse("đi tới Hồ Gươm"))
         assertEquals(VoiceIntent.Navigate("sân bay Nội Bài"), rule.parse("dẫn đường đến sân bay Nội Bài"))
@@ -113,5 +113,87 @@ class RuleEngineTest {
     @Test fun unknown_returnsNull() {
         assertNull(rule.parse("tìm quán phở gần đây"))
         assertNull(rule.parse("thời tiết hôm nay thế nào"))
+    }
+
+    /** Câu "tìm ..." không khớp danh mục thì phải trả null để AI hiểu tiếp, không được đẩy sang YouTube. */
+    @Test fun timBatKy_khongBienThanhTimYoutube() {
+        assertNull(rule.parse("tìm số điện thoại cứu hộ"))
+        assertNull(rule.parse("tìm chỗ nào vui vui"))
+        assertNull(rule.parse("tim so dien thoai cuu ho"))
+        // Nói rõ "trên youtube" thì vẫn phải là tìm YouTube
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("tìm Sơn Tùng trên youtube"))
+    }
+
+    @Test fun searchPlace_quanhXe() {
+        assertEquals(VoiceIntent.SearchPlace("cây xăng"), rule.parse("tìm cây xăng gần đây"))
+        assertEquals(VoiceIntent.SearchPlace("trạm sạc xe điện"), rule.parse("tìm trạm sạc xe điện gần nhất"))
+        assertEquals(VoiceIntent.SearchPlace("bệnh viện"), rule.parse("tìm bệnh viện"))
+        assertEquals(VoiceIntent.SearchPlace("nhà vệ sinh"), rule.parse("tim nha ve sinh gan day"))
+    }
+
+    /** Chữ "o" cuối từ ("cho" trong "chỗ") từng bị nhận là "ở", làm địa phương thành rác. */
+    @Test fun searchPlace_khongNhamChuO_giuaTu() {
+        assertEquals(VoiceIntent.SearchPlace("bãi đỗ xe"), rule.parse("tìm chỗ đỗ xe"))
+        assertEquals(VoiceIntent.SearchPlace("bãi đỗ xe"), rule.parse("tim cho do xe"))
+        assertEquals(VoiceIntent.SearchPlace("khách sạn"), rule.parse("tim cho nghi"))
+    }
+
+    @Test fun searchPlace_theoDiaPhuong() {
+        assertEquals(VoiceIntent.SearchPlace("quán ăn", "Đà Lạt"), rule.parse("tìm quán ăn ở Đà Lạt"))
+        assertEquals(VoiceIntent.SearchPlace("khách sạn", "Sa Pa"), rule.parse("tìm khách sạn tại Sa Pa"))
+    }
+
+    @Test fun brightnessMin_nhieuCachNoi() {
+        assertEquals(VoiceIntent.BrightnessMin, rule.parse("độ sáng nhỏ nhất"))
+        assertEquals(VoiceIntent.BrightnessMin, rule.parse("độ sáng tối thiểu"))
+        assertEquals(VoiceIntent.BrightnessMin, rule.parse("tối nhất"))
+        assertEquals(VoiceIntent.BrightnessMin, rule.parse("mờ nhất"))
+        // Không được lẫn sang Max dù cùng có chữ "nhất"
+        assertEquals(VoiceIntent.BrightnessMax, rule.parse("sáng nhất"))
+        assertEquals(VoiceIntent.BrightnessMax, rule.parse("độ sáng tối đa"))
+    }
+
+    /** Từ khoá đẩy sang YouTube phải giữ dấu, không thì tìm ra kết quả khác. */
+    @Test fun youtube_giuDauTiengViet() {
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở youtube Sơn Tùng"))
+        assertEquals(VoiceIntent.SearchYoutube("Trịnh Công Sơn"), rule.parse("mở youtube nhạc Trịnh Công Sơn"))
+        assertEquals(VoiceIntent.SearchYoutube("Mỹ Tâm"), rule.parse("mở nhạc Mỹ Tâm"))
+    }
+
+    /** Nới YouTube: chỉ cần có youtube là hiểu, trước hay sau đều được. */
+    @Test fun youtube_noiLoose() {
+        assertEquals(VoiceIntent.OpenApp("youtube"), rule.parse("youtube"))
+        assertEquals(VoiceIntent.OpenApp("youtube"), rule.parse("YouTube"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("youtube Sơn Tùng"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("Sơn Tùng youtube"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("Sơn Tùng trên youtube"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("youtube nhạc Sơn Tùng"))
+    }
+
+    /** Bỏ nhạc thông minh: nhạc đỏ/vàng/bolero giữ, nhạc Sơn Tùng bỏ. */
+    @Test fun youtube_nhacThongMinh() {
+        assertEquals(VoiceIntent.SearchYoutube("nhạc đỏ"), rule.parse("mở youtube nhạc đỏ"))
+        assertEquals(VoiceIntent.SearchYoutube("nhạc vàng"), rule.parse("youtube nhạc vàng"))
+        assertEquals(VoiceIntent.SearchYoutube("nhạc bolero"), rule.parse("tìm nhạc bolero youtube"))
+        assertEquals(VoiceIntent.SearchYoutube("nhạc tiền chiến"), rule.parse("youtube nhạc tiền chiến"))
+        assertEquals(VoiceIntent.SearchYoutube("nhạc trữ tình"), rule.parse("mở youtube nhạc trữ tình"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở youtube nhạc Sơn Tùng"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở nhạc Sơn Tùng"))
+    }
+
+    /** Tên địa điểm gửi sang app bản đồ cũng phải giữ dấu. */
+    @Test fun navigate_giuDauTiengViet() {
+        assertEquals(VoiceIntent.Navigate("Hồ Gươm"), rule.parse("đường đến Hồ Gươm"))
+        assertEquals(VoiceIntent.Navigate("Đà Nẵng"), rule.parse("đưa tôi đến Đà Nẵng"))
+        assertEquals(VoiceIntent.Navigate("Hồ Gươm", null, "Nhà hát lớn"), rule.parse("dẫn đường từ Nhà hát lớn đến Hồ Gươm"))
+    }
+
+    /** Mic nuốt mất "tìm/chỉ/dẫn" chỉ còn "đường đi..." vẫn phải hiểu. */
+    @Test fun navigate_duongDi_variants() {
+        assertEquals(VoiceIntent.Navigate("Hồ Gươm"), rule.parse("đường đi Hồ Gươm"))
+        assertEquals(VoiceIntent.Navigate("Hồ Gươm"), rule.parse("đường đi đến Hồ Gươm"))
+        assertEquals(VoiceIntent.Navigate("Hồ Gươm"), rule.parse("đường đi tới Hồ Gươm"))
+        assertEquals(VoiceIntent.Navigate("Đà Nẵng"), rule.parse("đường đi Đà Nẵng"))
+        assertEquals(VoiceIntent.Navigate("Ho Guom"), rule.parse("duong di den Ho Guom"))
     }
 }

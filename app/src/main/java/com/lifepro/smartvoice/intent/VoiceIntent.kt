@@ -11,10 +11,10 @@ enum class VoiceAction {
 
 sealed class VoiceIntent {
     data class OpenApp(val appId: String) : VoiceIntent()
-    data class SearchYoutube(val query: String) : VoiceIntent()
+    data class SearchYoutube(val query: String, val autoPlay: Boolean = false) : VoiceIntent()
     data class SearchGoogle(val query: String) : VoiceIntent()
-    data class Navigate(val destination: String, val appId: String? = null) : VoiceIntent()
-    data class SearchPlace(val category: String, val location: String = "current") : VoiceIntent()
+    data class Navigate(val destination: String, val appId: String? = null, val origin: String? = null, val previewOnly: Boolean = false) : VoiceIntent()
+    data class SearchPlace(val category: String, val location: String? = null) : VoiceIntent()
     object PlayMedia : VoiceIntent()
     object PauseMedia : VoiceIntent()
     object NextMedia : VoiceIntent()
@@ -53,14 +53,16 @@ data class IntentResult(
     val query: String? = null,
     val destination: String? = null,
     val category: String? = null,
-    val location: String? = null
+    val location: String? = null,
+    val origin: String? = null,
+    val previewOnly: Boolean = false
 ) {
     fun toVoiceIntent(): VoiceIntent = when (action) {
         VoiceAction.OPEN_APP -> VoiceIntent.OpenApp(appId ?: "unknown")
-        VoiceAction.SEARCH_YOUTUBE -> VoiceIntent.SearchYoutube(query ?: "")
+        VoiceAction.SEARCH_YOUTUBE -> VoiceIntent.SearchYoutube(query ?: "", previewOnly == false)
         VoiceAction.SEARCH_GOOGLE -> VoiceIntent.SearchGoogle(query ?: "")
-        VoiceAction.NAVIGATE -> VoiceIntent.Navigate(destination ?: "", appId)
-        VoiceAction.SEARCH_PLACE -> VoiceIntent.SearchPlace(category ?: "", location ?: "current")
+        VoiceAction.NAVIGATE -> VoiceIntent.Navigate(destination ?: "", appId, origin, previewOnly)
+        VoiceAction.SEARCH_PLACE -> VoiceIntent.SearchPlace(category ?: "", location)
         VoiceAction.PLAY_MEDIA -> VoiceIntent.PlayMedia
         VoiceAction.PAUSE_MEDIA -> VoiceIntent.PauseMedia
         VoiceAction.NEXT_MEDIA -> VoiceIntent.NextMedia

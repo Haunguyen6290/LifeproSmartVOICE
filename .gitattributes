@@ -1,0 +1,4 @@
+# Giữ xuống dòng đúng chuẩn Windows cho file batch — nếu về LF thì cmd.exe không chạy được
+gradlew.bat text eol=crlf
+# Shell wrapper để LF
+gradlew text eol=lf

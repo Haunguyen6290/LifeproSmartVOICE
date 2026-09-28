@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo Voice — Dải dưới 70% x 30%</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#e6eefc;font-family:system-ui,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px}
+.tag{display:inline-block;background:linear-gradient(90deg,#1e90ff,#00d4ff);color:#00102a;padding:4px 10px;border-radius:999px;font-weight:700;font-size:12px}
+h1{margin:10px 0 6px;font-size:24px}.sub{color:#8aa0c8;font-size:13px;line-height:1.6}
+.screen{position:relative;width:100%;aspect-ratio:1280/720;background:#111;border:1px solid #1e3358;border-radius:18px;overflow:hidden;margin-top:16px}
+.bg{position:absolute;inset:0;background:linear-gradient(180deg,#1a2a4a 0%,#2a5a3a 100%);display:flex;align-items:center;justify-content:center;color:#ffffff99;font-size:14px;letter-spacing:.1em}
+.bg::before{content:"MAP / YOUTUBE PHÍA SAU — VẪN NHÌN THẤY 70% PHÍA TRÊN";font-weight:700}
+.topbar{position:absolute;top:0;left:0;right:0;height:28px;background:#00000055;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:11px;color:#ffffffaa}
+.voice{position:absolute;left:15%;right:15%;bottom:12px;height:30%;background:linear-gradient(180deg,#f0f7ff 0%,#d6ebff 45%,#a8d4ff 100%);border-radius:18px;box-shadow:0 12px 32px #00000055,0 0 0 1px #ffffff55 inset;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 16px;animation:slideUp .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes slideUp{from{transform:translateY(100%);opacity:0}to{transform:translateY(0);opacity:1}}
+.brand{font-weight:800;color:#0d2140;letter-spacing:.06em;font-size:11px}
+.brand b{color:#1B5E20;font-size:13px}
+.row{display:flex;align-items:center;gap:10px;margin:10px 0 6px}
+.mic{width:44px;height:44px;border-radius:50%;background:#1B5E20;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;box-shadow:0 4px 12px #00000033}
+.wave{width:52px;height:22px;background:repeating-linear-gradient(90deg,#1B5E20 0 2px,transparent 2px 6px);border-radius:4px;opacity:.7}
+.status{font-size:12px;color:#2e2e2e}
+.partial{font-size:13px;color:#1B5E20;font-style:italic;margin-top:4px}
+.dims{position:absolute;top:10px;right:10px;background:#00000088;color:#fff;font-size:10px;padding:4px 7px;border-radius:999px}
+.ctrl{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap}
+.btn{padding:10px 16px;border-radius:999px;border:1px solid #1e3358;background:#111d33;color:#e6eefc;font-weight:700;cursor:pointer}
+.btn.primary{background:linear-gradient(90deg,#1e90ff,#00d4ff);color:#00102a;border:0}
+.note{margin-top:12px;color:#8aa0c8;font-size:12px;line-height:1.6}
+.comparison{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+@media(max-width:700px){.comparison{grid-template-columns:1fr}.voice{left:6%;right:6%}}
+.card{background:#111d33;border:1px solid #1e3358;border-radius:16px;padding:14px}
+.card h3{margin:0 0 8px;font-size:13px;color:#00d4ff;letter-spacing:.06em}
+.card p{margin:0;color:#8aa0c8;font-size:12px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+<span class="tag">DEMO NHÁP — CHƯA CODE THẬT</span>
+<h1>Voice dải dưới — 70% ngang × 30% cao, trồi từ dưới</h1>
+<div class="sub">Giữ nguyên logic 1 cửa, HOME 1/3, Vietmap/Google Maps nổi. Chỉ đổi vị trí/hiệu ứng overlay cho giống Kiki, đỡ che map.</div>
+
+<div class="screen">
+  <div class="bg"></div>
+  <div class="topbar"><span>14:06 — Lifepro / JIDO Drive</span><span>MAP • DISP • PHONE • SETUP</span></div>
+  <div class="dims">70% W × 30% H — cách đáy 12px — bo 18px</div>
+  <div class="voice" id="voice">
+    <div class="brand"><b>Lifepro</b> / JIDO Drive — <span style="color:#1B5E20">BẠN NÓI, XE LÀM</span></div>
+    <div class="row"><div class="wave"></div><div class="mic">🎤</div><div class="wave"></div></div>
+    <div class="status" id="status">Đang nghe…</div>
+    <div class="partial" id="partial">"dẫn đường tới Hồ Gươm bằng Vietmap"</div>
+  </div>
+</div>
+
+<div class="ctrl">
+  <button class="btn primary" onclick="cycle()">Đổi trạng thái: Nghe → Xử lý → Xong</button>
+  <button class="btn" onclick="replay()">Phát lại hiệu ứng trồi</button>
+</div>
+
+<div class="comparison">
+  <div class="card"><h3>Hiện tại — Giữa màn full</h3><p>Hộp to ở giữa, nền đen che 100% map phía sau. Đẹp nhưng che đường, phải gỡ overlay mới thấy Maps vừa mở.</p></div>
+  <div class="card"><h3>Đề xuất — Dải dưới 70%×30%</h3><p>Gọn như Kiki, vẫn thấy 70% map phía trên. Trồi từ dưới 180ms, tụt 150ms. Bấm lần 2 tắt ngay. Không che kính lái.</p></div>
+</div>
+
+<div class="note">
+  • Rộng 70% căn giữa, cao 30% tính theo chiều cao màn, cách đáy 12px.<br>
+  • Overlay ngoài (phần đen mờ) vẫn full màn để bắt bấm ngoài thì tắt, nhưng card chỉ chiếm dải dưới.<br>
+  • Sau khi ông OK, em sẽ đổi <code>view_voice_overlay.xml</code> + <code>VoiceOverlayManager</code> (gravity BOTTOM, animation slide) cho cả 2 folder Lifepro & JIDO Drive rồi build đè App Debug.<br>
+  • Tiếp theo mới làm Cách A — dồn launcher sang NoDisplay để hết nháy phía sau.
+</div>
+</div>
+<script>
+let s=0;
+function cycle(){
+  s=(s+1)%3;
+  const st=document.getElementById('status');
+  const pt=document.getElementById('partial');
+  if(s===0){st.textContent='Đang nghe…';pt.textContent='"dẫn đường tới Hồ Gươm bằng Vietmap"';pt.style.color='#1B5E20'}
+  if(s===1){st.textContent='Đang xử lý…';pt.textContent='Đang tìm Hồ Gươm…';pt.style.color='#0d2140'}
+  if(s===2){st.textContent='Đã xong ✓';pt.textContent='Đã mở Vietmap — Hồ Gươm';pt.style.color='#1B5E20'}
+}
+function replay(){
+  const v=document.getElementById('voice');
+  v.style.animation='none';void v.offsetWidth;v.style.animation='slideUp .35s cubic-bezier(.2,.8,.2,1)';
+}
+</script>
+</body>
+</html>

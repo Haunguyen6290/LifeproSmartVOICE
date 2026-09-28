@@ -6,12 +6,27 @@
 android {
     namespace = "com.lifepro.smartvoice"
     compileSdk = 34
+    signingConfigs {
+        create("release") {
+            storeFile = file("../release.keystore")
+            storePassword = "lifepro123"
+            keyAlias = "lifepro"
+            keyPassword = "lifepro123"
+        }
+    }
     defaultConfig {
         applicationId = "com.lifepro.smartvoice"
         minSdk = 28
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 27
+        versionName = "1.0.1-Huong2-J11-0925-1800"
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -20,7 +35,7 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-    buildFeatures { viewBinding = true }
+    buildFeatures { viewBinding = true; buildConfig = true }
 }
 
 dependencies {
@@ -34,5 +49,12 @@ dependencies {
     testImplementation("org.mockito:mockito-core:5.11.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
 }
+
+
+
+
+
+
+
 
 

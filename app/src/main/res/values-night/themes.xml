@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SmartVoice" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/lifepro_green_end</item>
+        <item name="colorPrimaryContainer">@color/lifepro_green_mid</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="android:statusBarColor">@color/lifepro_green_dark</item>
+        <item name="android:navigationBarColor">@color/lifepro_green_dark</item>
+    </style>
+    <!-- Lớp nổi giọng nói: trong suốt, không animation, app đang dùng vẫn thấy phía sau. -->
+    <style name="Theme.SmartVoice.Transparent" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <style name="TextAppearance.SmartVoice.Headline" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:textColor">@color/lifepro_green_dark</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="TextAppearance.SmartVoice.Status" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
+</resources>

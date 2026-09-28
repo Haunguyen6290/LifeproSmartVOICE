@@ -7,22 +7,99 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import kotlinx.coroutines.suspendCancellableCoroutine
-import java.util.Locale
 import kotlin.coroutines.resume
 
 class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEngine {
 
     private var recognizer: SpeechRecognizer? = null
     private var listening = false
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var timeoutRunnable: Runnable? = null
+    private var stableRunnable: Runnable? = null
 
-    override suspend fun listen(): SpeechResult = suspendCancellableCoroutine { cont ->
+    // Câu nghe dở dang gần nhất — dùng làm phao cứu khi hết hạn / chốt sớm
+    private var lastPartialText: String = ""
+    private var lastPartialAtMs: Long = 0L
+
+    override suspend fun listen(timeoutMs: Long, onPartial: ((String) -> Unit)?): SpeechResult = suspendCancellableCoroutine { cont ->
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             cont.resume(SpeechResult.Error(-1, "Nhận diện giọng nói không khả dụng"))
             return@suspendCancellableCoroutine
         }
         recognizer?.destroy()
+        lastPartialText = ""
+        lastPartialAtMs = 0L
+        // Dọn hẹn chốt sớm còn sót từ lần trước (nếu có)
+        stableRunnable?.let { mainHandler.removeCallbacks(it) }
+        stableRunnable = null
+        var timedOut = false
+        var extended = false
+        var finished = false
+        fun finishOnce(result: SpeechResult) {
+            if (finished || timedOut) return
+            finished = true
+            timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+            stableRunnable?.let { mainHandler.removeCallbacks(it) }
+            if (cont.isActive) cont.resume(result)
+        }
+        val runnable = Runnable {
+            timedOut = true
+            listening = false
+            stableRunnable?.let { mainHandler.removeCallbacks(it) }
+            val fallback = lastPartialText.trim()
+            val result = if (fallback.isNotEmpty()) SpeechResult.Success(fallback)
+                else SpeechResult.Error(SpeechRecognizer.ERROR_SPEECH_TIMEOUT, "Hết thời gian chờ", fallback)
+            try { recognizer?.cancel() } catch (_: Exception) {}
+            if (cont.isActive) cont.resume(result)
+        }
+        timeoutRunnable = runnable
+        fun extendDeadlineIfNeeded() {
+            if (extended || timedOut || finished) return
+            extended = true
+            mainHandler.removeCallbacks(runnable)
+            mainHandler.postDelayed(runnable, timeoutMs)
+        }
+        // Chốt sớm: nếu chữ dở dang đã "ổn định" (không đổi) đủ lâu thì coi như nói xong,
+        // không đợi hết khoảng lặng dài của engine. Giảm 1-2s cho câu ngắn gọn.
+        fun scheduleStableCheck(onStable: () -> Unit) {
+            stableRunnable?.let { mainHandler.removeCallbacks(it) }
+            val r = Runnable {
+                if (finished || timedOut) return@Runnable
+                val age = android.os.SystemClock.uptimeMillis() - lastPartialAtMs
+                val txt = lastPartialText.trim()
+                // Đủ dài + ổn định đủ ngưỡng chốt sớm mới chốt — tránh chốt khi đang nói dở
+                if (txt.length >= 4 && age >= SpeechRecognizerEngine.SILENCE_COMPLETE_MS && looksComplete(txt)) {
+                    try { recognizer?.stopListening() } catch (_: Exception) {}
+                    // Nếu engine không trả onResults ngay, fallback sau 700ms
+                    mainHandler.postDelayed({
+                        if (!finished && !timedOut && lastPartialText.trim().isNotEmpty()) {
+                            finishOnce(SpeechResult.Success(lastPartialText.trim()))
+                            try { recognizer?.cancel() } catch (_: Exception) {}
+                        }
+                    }, 700)
+                }
+            }
+            stableRunnable = r
+            mainHandler.postDelayed(r, SpeechRecognizerEngine.SILENCE_COMPLETE_MS + 80)
+        }
         recognizer = SpeechRecognizer.createSpeechRecognizer(context).apply {
-            setRecognitionListener(createListener { result -> if (cont.isActive) cont.resume(result) })
+            setRecognitionListener(createListener(
+                onSpeechDetected = { extendDeadlineIfNeeded() },
+                onPartial = { text ->
+                    lastPartialText = text
+                    lastPartialAtMs = android.os.SystemClock.uptimeMillis()
+                    try { onPartial?.invoke(text) } catch (_: Exception) {}
+                    extendDeadlineIfNeeded()
+                    scheduleStableCheck {}
+                },
+                onResult = { result ->
+                    if (timedOut || finished) return@createListener
+                    finished = true
+                    mainHandler.removeCallbacks(runnable)
+                    stableRunnable?.let { mainHandler.removeCallbacks(it) }
+                    if (cont.isActive) cont.resume(result)
+                }
+            ))
         }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -31,12 +108,19 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
             putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 800L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, SpeechRecognizerEngine.SILENCE_COMPLETE_MS)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, SpeechRecognizerEngine.SILENCE_POSSIBLY_COMPLETE_MS)
         }
         listening = true
         recognizer?.startListening(intent)
-        cont.invokeOnCancellation { cancel() }
+        val firstDeadline = minOf(SpeechRecognizerEngine.NO_SPEECH_TIMEOUT_MS, timeoutMs)
+        mainHandler.postDelayed(runnable, firstDeadline)
+        cont.invokeOnCancellation {
+            finished = true
+            mainHandler.removeCallbacks(runnable)
+            stableRunnable?.let { mainHandler.removeCallbacks(it) }
+            cancel()
+        }
     }
 
     override fun cancel() {
@@ -48,28 +132,64 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
 
     override fun destroy() {
         listening = false
+        timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        timeoutRunnable = null
+        stableRunnable?.let { mainHandler.removeCallbacks(it) }
+        stableRunnable = null
+        lastPartialText = ""
         try { recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
     }
 
-    private fun createListener(onResult: (SpeechResult) -> Unit): RecognitionListener =
+    // Câu ngắn gọn đã đủ nghĩa thì cho chốt sớm, không bắt đợi thêm
+    private fun looksComplete(t: String): Boolean {
+        val s = t.trim().lowercase()
+        if (s.length < 4) return false
+        // Có động từ rõ ràng + đối tượng là đủ chốt
+        val hasVerb = s.contains("mở") || s.contains("bật") || s.contains("phát") || s.contains("dẫn") ||
+            s.contains("đi ") || s.contains("tìm") || s.contains("chỉ ") || s.contains("tăng") ||
+            s.contains("giảm") || s.contains("sáng") || s.contains("tối") || s.contains("youtube") ||
+            s.contains("maps") || s.contains("bản đồ") || s.contains("nhạc") || s.contains("video")
+        // Hoặc đã đủ dài (2 từ trở lên) thì cũng cho chốt sớm — tránh kẹt với tên riêng lạ
+        val wordCount = s.split(Regex("\\s+")).size
+        return hasVerb || wordCount >= 4
+    }
+
+    private fun createListener(
+        onSpeechDetected: () -> Unit,
+        onPartial: (String) -> Unit,
+        onResult: (SpeechResult) -> Unit
+    ): RecognitionListener =
         object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
+            override fun onBeginningOfSpeech() { onSpeechDetected() }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                val list = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val text = list?.firstOrNull()?.trim().orEmpty()
+                if (text.isNotEmpty()) onPartial(text)
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onResults(results: Bundle?) {
                 listening = false
                 val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 val text = list?.firstOrNull()?.trim().orEmpty()
                 if (text.isNotEmpty()) onResult(SpeechResult.Success(text))
-                else onResult(SpeechResult.Error(SpeechRecognizer.ERROR_NO_MATCH, "Không nhận được giọng nói"))
+                else {
+                    val partial = lastPartialText.trim()
+                    if (partial.isNotEmpty()) onResult(SpeechResult.Success(partial))
+                    else onResult(SpeechResult.Error(SpeechRecognizer.ERROR_NO_MATCH, "Không nhận được giọng nói", partial))
+                }
             }
             override fun onError(error: Int) {
                 listening = false
+                if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                    val partial = lastPartialText.trim()
+                    if (partial.isNotEmpty()) { onResult(SpeechResult.Success(partial)); return }
+                }
+                val partial = lastPartialText.trim()
                 val msg = when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH -> "Không nhận được giọng nói"
                     SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Hết thời gian chờ"
@@ -80,7 +200,7 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Bận, thử lại"
                     else -> "Lỗi nhận diện ($error)"
                 }
-                onResult(SpeechResult.Error(error, msg))
+                onResult(SpeechResult.Error(error, msg, partial))
             }
         }
 }

@@ -19,11 +19,75 @@
             android:textColor="@color/lifepro_green_dark"
             android:paddingBottom="12dp" />
 
+        <TextView
+            android:id="@+id/tvBuildBadge"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#FFC107"
+            android:textColor="#000000"
+            android:textStyle="bold"
+            android:textSize="13sp"
+            android:padding="8dp"
+            android:text="BẢN: ..." />
+
+        <TextView
+            android:id="@+id/tvAssistantRaw"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="#FFF8E1"
+            android:padding="8dp"
+            android:textSize="11sp"
+            android:fontFamily="monospace"
+            android:text="assistant=..." />
+
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvDiagnostics"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:nestedScrollingEnabled="false" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="2dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/diag_trigger_title"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:background="@color/navy"
+                    android:textColor="@color/white"
+                    android:padding="8dp" />
+
+                <TextView
+                    android:id="@+id/tvTriggerSignals"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textSize="12sp"
+                    android:fontFamily="monospace"
+                    android:text="@string/diag_trigger_empty" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnClearTriggers"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/btn_clear_trigger_log"
+                    style="@style/Widget.Material3.Button.OutlinedButton" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:layout_width="match_parent"
@@ -49,6 +113,64 @@
             <com.google.android.material.button.MaterialButton android:id="@+id/btnTestAssistant" android:text="@string/btn_test_assistant" style="@style/Widget.Material3.Button.OutlinedButton" />
             <com.google.android.material.button.MaterialButton android:id="@+id/btnExportLog" android:text="@string/btn_export_log" android:layout_columnSpan="2" android:layout_gravity="fill_horizontal" />
         </GridLayout>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="2dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Nhịp gần nhất (dứt lời → mở app)"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:background="@color/navy"
+                    android:textColor="@color/white"
+                    android:padding="8dp" />
+
+                <TextView
+                    android:id="@+id/tvVoiceTiming"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Chưa có lần nói nào"
+                    android:textSize="12sp"
+                    android:fontFamily="monospace"
+                    android:lineSpacingExtra="2dp" />
+
+                <LinearLayout
+                    android:id="@+id/timingDetailRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:layout_marginTop="8dp"
+                    android:visibility="gone">
+
+                    <TextView android:id="@+id/tvTimingListen" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textSize="11sp" android:textColor="@color/navy" android:background="#E8F5E9" android:padding="6dp" />
+                    <TextView android:id="@+id/tvTimingUnderstand" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textSize="11sp" android:textColor="@color/navy" android:background="#E3F2FD" android:padding="6dp" android:layout_marginStart="6dp" />
+                    <TextView android:id="@+id/tvTimingAction" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textSize="11sp" android:textColor="@color/navy" android:background="#FFF3E0" android:padding="6dp" android:layout_marginStart="6dp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvVoiceTimingTotal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/lifepro_green_dark"
+                    android:gravity="center" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:id="@+id/tvLogPreview"

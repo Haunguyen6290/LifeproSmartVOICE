@@ -9,7 +9,10 @@ class AppLauncher(private val context: Context) {
     fun launch(appId: String): ActionResult {
         val def = AppRegistry.findById(appId) ?: return ActionResult.Failure("APP_NOT_FOUND")
         val pm = context.packageManager
-        val launch = pm.getLaunchIntentForPackage(def.packageName)
+        // Vietmap/Gofa/Google Maps có nhiều alias trên từng box — phải quét alias, không chỉ package gốc
+        val resolvedPkg = AppRegistry.getInstalledPackage(pm, appId) ?: def.packageName
+        val launch = pm.getLaunchIntentForPackage(resolvedPkg)
+            ?: pm.getLaunchIntentForPackage(def.packageName)
         return if (launch != null) {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try { context.startActivity(launch); ActionResult.Success }

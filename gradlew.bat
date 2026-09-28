@@ -18,8 +18,14 @@ if exist "%JAVA_EXE%" goto execute
 echo ERROR: JAVA_HOME is set to an invalid directory: %JAVA_HOME%
 goto fail
 :execute
-set CLASSPATH=%DIRNAME%\gradle\wrapper\gradle-wrapper.jar
-"%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%DIRNAME%" -classpath "%CLASSPATH%" org.gradle.wrapper.GradleWrapperMain %*
+@rem Strip the trailing backslash from DIRNAME. This project path contains a space
+@rem ("8. Lifepro SmartVOICE") and a trailing backslash escapes the closing quote of
+@rem -Dorg.gradle.appname, so java received a broken argument list and failed with
+@rem "Could not find or load main class Lifepro". Do not remove this.
+set APP_HOME=%DIRNAME%
+if "%APP_HOME:~-1%"=="\" set APP_HOME=%APP_HOME:~0,-1%
+set CLASSPATH=%APP_HOME%\gradle\wrapper\gradle-wrapper.jar
+"%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_HOME%" -classpath "%CLASSPATH%" org.gradle.wrapper.GradleWrapperMain %*
 if %ERRORLEVEL% equ 0 goto mainEnd
 :fail
 exit /b 1

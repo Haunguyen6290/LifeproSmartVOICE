@@ -8,3 +8,11 @@ local.properties
 *.aab
 .DS_Store
 Boot Lifepro SmartBOX/
+
+# khóa ký & rác
+release.keystore
+*.keystore
+*.jks
+*.log
+*.mp4
+App Debug/
