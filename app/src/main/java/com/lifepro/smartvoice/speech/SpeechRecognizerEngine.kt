@@ -17,7 +17,8 @@ interface SpeechRecognizerEngine {
         /**
          * Hạn chót khi khách ĐÃ bắt đầu nói. Để dài vì câu dẫn đường có thể rất dài
          * ("dẫn đường tới số 15 Nguyễn Trãi Thanh Xuân Hà Nội"), cắt sớm là mất câu.
-         * Hạ từ 12s → 10s sau khi tối ưu chốt sớm: đủ cho câu dài nhưng không bắt khách chờ vô ích.
+         * Giảm từ 15s → 10s: vẫn đủ cho câu dài, nhưng tránh chờ lâu khi có tiếng ồn
+         * (loa xe, radio) nhảy vào micro mà hệ thống tưởng "đang nói".
          */
         const val DEFAULT_LISTEN_TIMEOUT_MS = 10_000L
 
@@ -29,9 +30,10 @@ interface SpeechRecognizerEngine {
          * — không gọi onError() cũng không gọi onResults(). Trước đây chỉ có một hạn chót
          * chung 12 giây nên mỗi lần bấm nhầm, khách phải ngồi nhìn lớp nổi suốt 12 giây mới
          * được đóng. Đồng hồ được nới lên mức dài ngay khi máy nghe thấy tiếng đầu tiên.
-         * Hạ từ 5s → 4s sau khi có chốt sớm theo partial: bấm nhầm đóng nhanh hơn.
+         * V2.2.1 tăng từ 3s → 6s: bấm nhầm mà im lặng thì tự tắt, không quá nhanh,
+         * cho người dùng đủ thời gian suy nghĩ trước khi nói.
          */
-        const val NO_SPEECH_TIMEOUT_MS = 4_000L
+        const val NO_SPEECH_TIMEOUT_MS = 6_000L
 
         /** Khoảng lặng chốt câu tối ưu (ms) — dùng chung cho recognizer để đồng bộ ngưỡng. */
         const val SILENCE_COMPLETE_MS = 900L

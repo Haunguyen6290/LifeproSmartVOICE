@@ -82,9 +82,11 @@ object LearnedTriggers {
         val a = intentAction ?: "null"
         val c = categories ?: "null"
         for (e in list) {
+            // V2.5.1: bỏ qua mẫu tự học ngầm cũ (có thể đã học nhầm HOME). Dữ liệu vẫn giữ, chỉ không dùng.
+            if (e.id.startsWith("auto-")) continue
             if (e.broadcastAction.isNotEmpty()) {
+                // V2.5: bắt buộc khớp action; không khớp chỉ theo keyCode (keyCode=3 cũng là HOME)
                 if (broadcastAction != null && e.broadcastAction == broadcastAction) return true
-                if (keyCode != null && e.keyCode != -1 && e.keyCode == keyCode) return true
             } else {
                 if (e.action == a && e.category == c) return true
             }

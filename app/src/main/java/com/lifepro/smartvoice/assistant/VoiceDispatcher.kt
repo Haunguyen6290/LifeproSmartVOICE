@@ -5,19 +5,18 @@ import android.content.Intent
 import android.os.SystemClock
 
 /**
- * CỬA NGÕ DUY NHẤT cho mọi tín hiệu gọi voice (1 cửa).
- * Tách cờ pending HOME/voice khỏi isShowing để không tắt oan lần đầu / sau để lâu.
- * Dedup: 1 lần bấm cứng gửi 2 tín hiệu (broadcast + showSession) cách ~100ms — tín hiệu thứ 2 là trùng, bỏ.
+ * V2 — BỘ ĐIỀU KHIỂN TRUNG TÂM (1 cửa, kiểu KIKI).
+ * Quy tắc: bấm voice chỉ để MỞ. Đang có phiên thì bỏ qua (không bao giờ bấm lần 2 để tắt).
+ * Riêng khi phiên đang báo lỗi/đang đóng thì bấm lại = nghe lại từ đầu.
+ * Tắt voice chỉ do: tự đóng sau khi làm xong, Home, Back, chạm ra ngoài.
  */
 object VoiceDispatcher {
 
-    private const val DEBOUNCE_MS = 350L
-    private const val DUPLICATE_WINDOW_MS = 500L
+    private const val DEBOUNCE_MS = 800L
     @Volatile private var lastMs = 0L
-    @Volatile private var lastOpenAt = 0L
-    @Volatile private var lastDismissAt = 0L
     @Volatile private var pendingLauncherAssistAt = 0L
 
+    // Giữ API cũ cho VoiceTriggerService phân biệt HOME/voice trên box dùng chung broadcast
     fun hasPending(): Boolean = pendingLauncherAssistAt != 0L
     fun markLauncherAssistPending() { pendingLauncherAssistAt = SystemClock.elapsedRealtime() }
     fun consumePendingIfVoice(): Boolean {
@@ -36,52 +35,36 @@ object VoiceDispatcher {
     @Synchronized
     fun request(context: Context, source: String) {
         val now = SystemClock.elapsedRealtime()
-
-        // Đang hiện -> bấm lần 2 tắt, nhưng bỏ tín hiệu trùng của CÙNG 1 lần bấm (broadcast + showSession cách ~120ms)
-        if (isShowing()) {
-            if (lastOpenAt != 0L && now - lastOpenAt < DUPLICATE_WINDOW_MS) {
-                TriggerSignals.record("Dispatcher", "bỏ qua trùng (vừa mở ${now - lastOpenAt}ms) source=$source")
-                return
-            }
-            try { VoiceTriggerClock.mark(context) } catch (_: Exception) {}
-            TriggerSignals.record("Dispatcher", "đang hiện -> tắt (bấm lần 2) source=$source")
-            // Giữ debounce sau tắt để tín hiệu thừa của CÙNG 1 lần bấm (showSession đi sau broadcast 100ms) không mở lại ngay
-            lastDismissAt = now
-            lastMs = now
-            lastOpenAt = 0L
-            pendingLauncherAssistAt = 0L
-            dismissAll(context)
-            return
-        }
-
-        // Vừa tắt xong, tín hiệu thừa của cùng 1 lần bấm (showSession chậm) không được mở lại
-        if (lastDismissAt != 0L && now - lastDismissAt < DUPLICATE_WINDOW_MS) {
-            TriggerSignals.record("Dispatcher", "bỏ qua trùng sau tắt (${now - lastDismissAt}ms) source=$source")
-            return
-        }
+        pendingLauncherAssistAt = 0L
         if (now - lastMs < DEBOUNCE_MS) {
-            TriggerSignals.record("Dispatcher", "debounce bỏ qua $source (${now - lastMs}ms)")
+            TriggerSignals.record("Dispatcher", "chống bấm dồn (${now - lastMs}ms) bỏ qua $source")
             return
         }
         lastMs = now
 
+        if (isShowing()) {
+            if (VoiceOverlayManager.isClosing()) {
+                TriggerSignals.record("Dispatcher", "đang báo lỗi/đóng -> nghe lại từ đầu ($source)")
+                VoiceOverlayManager.dismiss()
+            } else {
+                TriggerSignals.record("Dispatcher", "đang nghe/xử lý -> bỏ qua, KHÔNG tắt ($source)")
+                return
+            }
+        }
+
         try { VoiceTriggerClock.mark(context) } catch (_: Exception) {}
-        TriggerSignals.record("Dispatcher", "request source=$source")
+        TriggerSignals.record("Dispatcher", "mở voice source=$source")
 
         val ctx = context.applicationContext
         if (VoiceOverlayManager.canDrawOverlay(ctx)) {
             val ok = try { VoiceOverlayManager.show(ctx, source) } catch (e: Exception) {
                 TriggerSignals.record("Dispatcher", "overlay lỗi: ${e.message}"); false
             }
-            if (ok) { lastOpenAt = SystemClock.elapsedRealtime(); lastDismissAt = 0L; pendingLauncherAssistAt = 0L; return }
-            TriggerSignals.record("Dispatcher", "overlay thất bại -> fallback Activity")
+            if (ok) return
+            TriggerSignals.record("Dispatcher", "overlay thất bại -> dùng màn trong suốt")
         } else {
-            TriggerSignals.record("Dispatcher", "chưa có quyền overlay -> Activity")
+            TriggerSignals.record("Dispatcher", "chưa có quyền overlay -> dùng màn trong suốt")
         }
-        VoiceVisibility.isShowing = true
-        lastOpenAt = SystemClock.elapsedRealtime()
-        lastDismissAt = 0L
-        pendingLauncherAssistAt = 0L
         try {
             ctx.startActivity(
                 Intent(ctx, VoiceTriggerActivity::class.java).apply {
@@ -90,18 +73,16 @@ object VoiceDispatcher {
                 }
             )
         } catch (e: Exception) {
-            VoiceVisibility.isShowing = false
-            lastOpenAt = 0L
-            TriggerSignals.record("Dispatcher", "Activity fallback lỗi: ${e.message}")
+            TriggerSignals.record("Dispatcher", "mở màn trong suốt lỗi: ${e.message}")
         }
     }
 
     fun isShowing(): Boolean =
-        try { VoiceOverlayManager.isOverlayShowing() || VoiceGate.isHeld || VoiceVisibility.isShowing } catch (_: Exception) { false }
+        try { VoiceOverlayManager.isOverlayShowing() } catch (_: Exception) { false }
 
+    /** Chỉ dùng cho Home/Back/tự đóng — không bao giờ gọi khi bấm nút voice. */
     fun dismissAll(context: Context) {
         try { VoiceOverlayManager.dismiss() } catch (_: Exception) {}
-        try { context.sendBroadcast(Intent(VoiceVisibility.ACTION_DISMISS_VOICE)) } catch (_: Exception) {}
-        VoiceVisibility.isShowing = false
+        try { context.sendBroadcast(Intent("com.lifepro.smartvoice.DISMISS_VOICE").setPackage(context.packageName)) } catch (_: Exception) {}
     }
 }

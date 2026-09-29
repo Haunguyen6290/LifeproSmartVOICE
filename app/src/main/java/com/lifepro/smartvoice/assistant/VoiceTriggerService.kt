@@ -37,8 +37,6 @@ class VoiceTriggerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        try { VoiceVisibility.init(this) } catch (_: Exception) {}
-        try { VoiceGate.init(this) } catch (_: Exception) {}
         try { TriggerTrace.init(this) } catch (_: Exception) {}
         try { TriggerSignals.init(this) } catch (_: Exception) {}
         startAsForeground()
@@ -90,6 +88,12 @@ class VoiceTriggerService : Service() {
                     TriggerSignals.record("Broadcast-raw", "$action | extras=[$extrasDump] | keyCode=$kc")
                     try { TriggerTrace.log(context ?: this@VoiceTriggerService, mapOf("src" to "Broadcast-raw", "action" to action, "keyCode" to "$kc", "extras" to extrasDump)) } catch (_: Exception) {}
                 } catch (_: Exception) {}
+                // V2.5.1: launcherAssist dùng chung cho HOME và voice (keyCode=3) -> không phân biệt được.
+                // Chỉ ghi log. Voice mở qua nullIntent (MainActivity) hoặc showSession của hệ thống.
+                if (action == "com.launcher3.keyevent.assist") {
+                    try { TriggerSignals.record("Broadcast", "$action -> chỉ ghi, không mở voice (HOME/voice chung)") } catch (_: Exception) {}
+                    return
+                }
                 // Tự học: khi đang HỌC thì mọi broadcast quanh lần bấm đều được gom, kể cả box lạ
                 val svcCtx = context ?: this@VoiceTriggerService
                 val isLearningNow = try { LearnedTriggers.isLearning(svcCtx) } catch (_: Exception) { false }
@@ -102,33 +106,8 @@ class VoiceTriggerService : Service() {
                     if (!doneLearn) return
                     // Đủ 3 lần -> lần này cũng mở voice luôn, rơi xuống Dispatcher bên dưới
                 }
-                var learnedHit = try { LearnedTriggers.matches(svcCtx, null, null, action, intent.getIntExtra("keyCode", intent.getIntExtra("key_code", intent.getIntExtra("keycode", -1)))) } catch (_: Exception) { false }
-                // J2 tự học NGẦM cho broadcast lạ: chưa học mà bấm 3 lần cùng broadcast trong 25s là tự nhớ, lần 1-2 vẫn mở tạm
-                if (!learnedHit && !isLearningNow) {
-                    val kcAu = intent.getIntExtra("keyCode", intent.getIntExtra("key_code", intent.getIntExtra("keycode", -1)))
-                    val sampleAu = mapOf("action" to action, "category" to "null", "broadcast" to action, "keyCode" to "$kcAu")
-                    val (autoDoneAu, autoMsgAu) = try { LearnedTriggers.observeAutoLearn(svcCtx, sampleAu) } catch (_: Exception) { Pair(false, "") }
-                    if (autoDoneAu) {
-                        try { TriggerSignals.record("TỰ HỌC-broadcast", autoMsgAu) } catch (_: Exception) {}
-                        try { android.widget.Toast.makeText(svcCtx, autoMsgAu, android.widget.Toast.LENGTH_LONG).show() } catch (_: Exception) {}
-                        learnedHit = true
-                    } else {
-                        val progAu = try { LearnedTriggers.autoProgress() } catch (_: Exception) { "" }
-                        val isLauncherAu = action == "com.launcher3.keyevent.assist"
-                        if (progAu == "2/3 trong 25s") {
-                            try { TriggerSignals.record("Broadcast", "$action (tự học ngầm $progAu -> mở tạm)") } catch (_: Exception) {}
-                            TriggerSignals.record("Broadcast", action)
-                            VoiceDispatcher.request(context ?: this@VoiceTriggerService, action)
-                            return
-                        }
-                        // Với launcherAssist (vô-lăng Tucson/Xpander) thì 1/3 không chặn — để rơi xuống pending 380ms
-                        // phân biệt HOME/voice bằng showSession, tránh bấm lần đầu cứ ra HOME như ảnh ông chụp.
-                        if (progAu == "1/3 trong 25s" && !isLauncherAu) {
-                            try { TriggerSignals.record("Broadcast", "$action (lần 1/3 -> coi là HOME, không mở)") } catch (_: Exception) {}
-                            return
-                        }
-                    }
-                }
+                // V2.5.1: bỏ tự học ngầm cho broadcast (từng học nhầm cả HOME). Chỉ còn học thủ công.
+                val learnedHit = try { LearnedTriggers.matches(svcCtx, null, null, action, intent.getIntExtra("keyCode", intent.getIntExtra("key_code", intent.getIntExtra("keycode", -1)))) } catch (_: Exception) { false }
                 // Đã học: mọi xe lạ khớp mẫu đã học đều được coi là voice, không lọc nhầm
                 if (learnedHit) {
                     try { TriggerSignals.record("Broadcast", "$action (đã học -> coi là voice)") } catch (_: Exception) {}
@@ -141,7 +120,7 @@ class VoiceTriggerService : Service() {
                         TriggerSignals.record("Broadcast", "launcherAssist đã học -> chờ showSession 380ms")
                         VoiceDispatcher.markLauncherAssistPending()
                         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                            val showingNow = VoiceDispatcher.isShowing() || VoiceVisibility.isShowing || VoiceGate.isHeld || VoiceOverlayManager.isOverlayShowing()
+                            val showingNow = VoiceDispatcher.isShowing() || VoiceOverlayManager.isOverlayShowing()
                             if (showingNow) { TriggerSignals.record("Broadcast", "launcherAssist đã học có Session -> voice"); VoiceDispatcher.consumePendingIfVoice() }
                             else { if (VoiceDispatcher.clearPendingIfHome()) { TriggerSignals.record("Broadcast", "launcherAssist đã học không Session -> HOME") } }
                         }, 380)
@@ -185,9 +164,9 @@ class VoiceTriggerService : Service() {
                     TriggerSignals.record("Broadcast", "launcherAssist + assist -> chờ showSession 380ms (phân biệt HOME)")
                     VoiceDispatcher.markLauncherAssistPending()
                     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                        val showingNow = VoiceDispatcher.isShowing() || VoiceVisibility.isShowing || VoiceGate.isHeld || VoiceOverlayManager.isOverlayShowing()
+                        val showingNow = VoiceDispatcher.isShowing() || VoiceOverlayManager.isOverlayShowing()
                         if (showingNow) {
-                            TriggerSignals.record("Broadcast", "launcherAssist đã có overlay/gate/showing -> là voice, đã xử lý")
+                            TriggerSignals.record("Broadcast", "launcherAssist đã có overlay -> là voice, đã xử lý")
                             VoiceDispatcher.consumePendingIfVoice()
                         } else {
                             if (VoiceDispatcher.clearPendingIfHome()) {

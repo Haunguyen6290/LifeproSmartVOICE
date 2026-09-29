@@ -2,159 +2,159 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#CC000000">
+    android:background="@android:color/transparent"
+    android:clickable="true"
+    android:focusable="true">
 
-    <!-- Chia NGANG 17.5% trong suot / 65% mo o giua / 17.5% trong suot -->
-    <LinearLayout
+    <!-- Card voice ở giữa màn hình, phủ toàn bộ với background dim -->
+    <FrameLayout
+        android:id="@+id/overlayScrim"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="horizontal">
+        android:background="@android:color/transparent"
+        android:clickable="true"
+        android:focusable="true">
 
-        <View
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="0.15"
-            android:background="@android:color/transparent" />
-
-        <FrameLayout
-            android:id="@+id/overlayScrim"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="0.70"
-            android:background="@android:color/transparent"
-            android:clickable="true"
-            android:focusable="true">
+        <LinearLayout
+            android:id="@+id/voiceCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginStart="32dp"
+            android:layout_marginEnd="32dp"
+            android:layout_marginBottom="24dp"
+            android:maxWidth="700dp"
+            android:maxHeight="280dp"
+            android:minHeight="180dp"
+            android:background="@drawable/bg_overlay_gradient"
+            android:elevation="12dp"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:padding="32dp">
 
             <LinearLayout
-                android:id="@+id/voiceCard"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_gravity="bottom|center_horizontal"
-                android:layout_marginHorizontal="16dp"
-                android:layout_marginBottom="12dp"
-                android:maxHeight="220dp"
-                android:minHeight="140dp"
-                android:background="@drawable/bg_overlay_gradient"
-                android:elevation="0dp"
-                android:orientation="vertical"
-                android:gravity="center"
-                android:padding="24dp">
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-
-                    <ImageView
-                        android:layout_width="28dp"
-                        android:layout_height="28dp"
-                        android:src="@drawable/ic_voice_mic"
-                        android:contentDescription="logo" />
-
-                    <TextView
-                        android:id="@+id/tvBrand"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:text="Lifepro SmartVOICE"
-                        android:textColor="#1B5E20"
-                        android:textSize="18sp"
-                        android:textStyle="bold"
-                        android:letterSpacing="0.03" />
-                </LinearLayout>
+                <ImageView
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:padding="3dp"
+                    android:background="@drawable/bg_logo_glow"
+                    android:src="@drawable/ic_voice_mic"
+                    android:contentDescription="logo" />
 
                 <TextView
-                    android:id="@+id/tvTagline"
+                    android:id="@+id/tvBrand"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="BẠN NÓI, XE LÀM"
-                    android:textColor="#0D2140"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    android:letterSpacing="0.12"
-                    android:alpha="0.85" />
-
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-
-                    <com.lifepro.smartvoice.ui.WaveformView
-                        android:id="@+id/waveformLeft"
-                        android:layout_width="56dp"
-                        android:layout_height="28dp" />
-
-                    <ImageView
-                        android:id="@+id/ivMic"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:layout_marginHorizontal="10dp"
-                        android:src="@drawable/ic_voice_mic"
-                        android:elevation="2dp"
-                        android:contentDescription="mic" />
-
-                    <com.lifepro.smartvoice.ui.WaveformView
-                        android:id="@+id/waveformRight"
-                        android:layout_width="56dp"
-                        android:layout_height="28dp" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/tvStatus"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:text="Nhấn nút Voice và nói"
-                    android:textColor="#2E2E2E"
-                    android:textSize="13sp"
-                    android:gravity="center" />
-
-                <TextView
-                    android:id="@+id/tvPartial"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:layout_marginHorizontal="8dp"
+                    android:layout_marginStart="10dp"
+                    android:text="Lifepro SmartVOICE"
                     android:textColor="#1B5E20"
-                    android:textSize="15sp"
-                    android:textStyle="italic"
-                    android:gravity="center"
-                    android:minLines="3"
-                    android:maxLines="3"
-                    android:ellipsize="end"
-                    android:visibility="gone" />
+                    android:textSize="20sp"
+                    android:textStyle="bold"
+                    android:shadowColor="#FFFFFFFF"
+                    android:shadowDx="0"
+                    android:shadowDy="0"
+                    android:shadowRadius="8"
+                    android:letterSpacing="0.02" />
+            </LinearLayout>
 
-                <TextView
-                    android:id="@+id/tvHeard"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:layout_marginHorizontal="8dp"
-                    android:textColor="#4A4A4A"
-                    android:textSize="13sp"
-                    android:gravity="center"
-                    android:minLines="3"
-                    android:maxLines="3"
-                    android:ellipsize="end"
-                    android:visibility="gone" />
+            <TextView
+                android:id="@+id/tvTagline"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="BẠN NÓI, XE LÀM"
+                android:textColor="#2E7D32"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.14"
+                android:shadowColor="#FFFFFFFF"
+                android:shadowDx="0"
+                android:shadowDy="0"
+                android:shadowRadius="6"
+                android:alpha="0.95" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
                 <com.lifepro.smartvoice.ui.WaveformView
-                    android:id="@+id/waveform"
-                    android:layout_width="0dp"
-                    android:layout_height="0dp"
-                    android:visibility="gone" />
+                    android:id="@+id/waveformLeft"
+                    android:layout_width="64dp"
+                    android:layout_height="32dp" />
 
+                <ImageView
+                    android:id="@+id/ivMic"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:layout_marginHorizontal="12dp"
+                    android:src="@drawable/ic_voice_mic"
+                    android:elevation="4dp"
+                    android:contentDescription="mic" />
+
+                <com.lifepro.smartvoice.ui.WaveformView
+                    android:id="@+id/waveformRight"
+                    android:layout_width="64dp"
+                    android:layout_height="32dp" />
             </LinearLayout>
-        </FrameLayout>
 
-        <View
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="0.15"
-            android:background="@android:color/transparent" />
-    </LinearLayout>
+            <TextView
+                android:id="@+id/tvStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Nhấn nút Voice và nói"
+                android:textColor="#1B5E20"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:gravity="center" />
+
+            <TextView
+                android:id="@+id/tvPartial"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginHorizontal="12dp"
+                android:textColor="#FFFFFFFF"
+                android:shadowColor="#66000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="3"
+                android:textSize="17sp"
+                android:textStyle="italic"
+                android:gravity="center"
+                android:minLines="2"
+                android:maxLines="3"
+                android:ellipsize="end"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tvHeard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginHorizontal="12dp"
+                android:textColor="#424242"
+                android:textSize="14sp"
+                android:gravity="center"
+                android:minLines="2"
+                android:maxLines="3"
+                android:ellipsize="end"
+                android:visibility="gone" />
+
+            <com.lifepro.smartvoice.ui.WaveformView
+                android:id="@+id/waveform"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:visibility="gone" />
+
+        </LinearLayout>
+    </FrameLayout>
 </FrameLayout>

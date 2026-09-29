@@ -60,11 +60,15 @@
         android:theme="@style/Theme.SmartVoice"
         android:allowBackup="false">
 
+        <!-- V2.5: cửa trong suốt nhận phím vô-lăng. Không giao diện, không kéo task Cài đặt lên. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:label="Lifepro SmartVOICE"
-            android:launchMode="singleTask">
+            android:theme="@style/Theme.SmartVoice.NoDisplay"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -72,9 +76,15 @@
         </activity>
 
         <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="Lifepro SmartVOICE"
+            android:launchMode="singleTask" />
+
+        <activity
             android:name=".DebugVoiceActivity"
-            android:exported="true"
-            android:label="Thu Voice" />
+            android:exported="false"
+            android:label="Thử Voice" />
 
         <!-- Cách A NoDisplay: hứng null-intent không tạo window nên không nháy launcher phía sau -->
         <activity
@@ -99,7 +109,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Tro ly giong noi cho o to - giu ket noi tin hieu vo-lang" />
+                android:value="Trợ lý giọng nói cho ô tô - giữ kết nối tín hiệu vô-lăng" />
         </service>
 
         <service

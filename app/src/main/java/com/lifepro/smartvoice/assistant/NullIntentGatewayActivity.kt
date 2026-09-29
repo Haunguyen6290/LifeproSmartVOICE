@@ -56,8 +56,8 @@ class NullIntentGatewayActivity : AppCompatActivity() {
         }
         if (learnedMatch) {
             if (voiceOn) {
-                TriggerSignals.record("NullGateway", "đã học null bấm lần 2 -> tắt")
-                try { VoiceDispatcher.dismissAll(ctx) } catch (_: Exception) {}
+                TriggerSignals.record("NullGateway", "đã học null khi đang nghe -> bỏ qua")
+                /* V2: không tắt khi bấm lại */
             } else {
                 TriggerSignals.record("NullGateway", "đã học null -> gọi voice")
                 try { VoiceDispatcher.request(ctx, "nullIntent-learned") } catch (_: Exception) {}
@@ -68,8 +68,8 @@ class NullIntentGatewayActivity : AppCompatActivity() {
         val tucsonOn = try { runBlocking { com.lifepro.smartvoice.settings.SmartVoiceSettings(ctx).nullIntentVoiceEnabled.first() } } catch (_: Exception) { false }
         if (tucsonOn) {
             if (voiceOn) {
-                TriggerSignals.record("NullGateway", "Tucson null bấm lần 2 -> tắt")
-                try { VoiceDispatcher.dismissAll(ctx) } catch (_: Exception) {}
+                TriggerSignals.record("NullGateway", "Tucson null khi đang nghe -> bỏ qua")
+                /* V2: không tắt khi bấm lại */
             } else {
                 TriggerSignals.record("NullGateway", "Tucson null -> gọi voice (switch BẬT)")
                 try { VoiceDispatcher.request(ctx, "nullIntent-tucson") } catch (_: Exception) {}
@@ -81,7 +81,7 @@ class NullIntentGatewayActivity : AppCompatActivity() {
         if (autoDone) {
             TriggerSignals.record("NullGateway", "TỰ HỌC null: $autoMsg")
             try { android.widget.Toast.makeText(ctx, autoMsg, android.widget.Toast.LENGTH_LONG).show() } catch (_: Exception) {}
-            if (voiceOn) { try { VoiceDispatcher.dismissAll(ctx) } catch (_: Exception) {} }
+            if (voiceOn) { /* V2: không tắt khi bấm lại */ }
             else { try { VoiceDispatcher.request(ctx, "nullIntent-auto") } catch (_: Exception) {} }
             finish(); try { overridePendingTransition(0, 0) } catch (_: Exception) {}; return
         }
@@ -89,13 +89,13 @@ class NullIntentGatewayActivity : AppCompatActivity() {
         // Cách A đã là NoDisplay không nháy — cho null 1/3 cũng mở tạm để bấm voice ra ngay,
         // không gom chung với broadcast 1/3. HOME thật vẫn được lọc bằng pending showSession ở Service.
         if (prog == "1/3 trong 25s" || prog == "2/3 trong 25s") {
-            if (voiceOn) { try { VoiceDispatcher.dismissAll(ctx) } catch (_: Exception) {} }
+            if (voiceOn) { /* V2: không tắt khi bấm lại */ }
             else { TriggerSignals.record("NullGateway", "null tự học ngầm $prog -> mở tạm"); try { VoiceDispatcher.request(ctx, "nullIntent-auto-$prog") } catch (_: Exception) {} }
             finish(); try { overridePendingTransition(0, 0) } catch (_: Exception) {}; return
         }
         if (voiceOn) {
-            TriggerSignals.record("NullGateway", "null bấm lần 2 -> tắt")
-            try { VoiceDispatcher.dismissAll(this) } catch (_: Exception) {}
+            TriggerSignals.record("NullGateway", "null khi đang nghe -> bỏ qua")
+            /* V2: không tắt khi bấm lại */
         } else {
             // Chưa đủ mẫu nhưng vẫn là null lạ — mở tạm để voice ra ngay (NoDisplay không sợ nháy)
             TriggerSignals.record("NullGateway", "null -> mở tạm (NoDisplay)")

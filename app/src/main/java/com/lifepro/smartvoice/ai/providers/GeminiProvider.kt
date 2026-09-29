@@ -13,7 +13,7 @@ import java.net.URL
 
 class GeminiProvider(
     private val apiKey: String,
-    private val model: String = "gemini-1.5-flash"
+    private val model: String = "gemini-2.5-flash"
 ) : AiEngine {
 
     override suspend fun understand(text: String, context: VoiceContext): IntentResult =
@@ -34,16 +34,20 @@ class GeminiProvider(
                         put("responseMimeType", "application/json")
                     })
                 }
-                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey")
+                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("x-goog-api-key", apiKey)
                     doOutput = true
                     connectTimeout = 3500
                     readTimeout = 3500
                 }
                 conn.outputStream.use { it.write(body.toString().toByteArray()) }
-                if (conn.responseCode != 200) return@withContext IntentResult(VoiceAction.UNKNOWN)
+                if (conn.responseCode != 200) {
+                    android.util.Log.w("SmartVoice", "Gemini HTTP ${conn.responseCode}")
+                    return@withContext IntentResult(VoiceAction.UNKNOWN)
+                }
                 val resp = conn.inputStream.bufferedReader().readText()
                 parseResponse(resp)
             } catch (_: Exception) {

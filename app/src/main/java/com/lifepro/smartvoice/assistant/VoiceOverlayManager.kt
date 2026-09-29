@@ -38,24 +38,16 @@ object VoiceOverlayManager {
     private var sessionId = 0
     private var appCtx: Context? = null
     private var dismissReceiver: android.content.BroadcastReceiver? = null
+    private var homeReceiver: android.content.BroadcastReceiver? = null
+    /** true khi phiên đã xong/đang báo lỗi và chờ tự đóng — lúc này bấm voice = nghe lại. */
+    @Volatile private var closing = false
+
+    fun isClosing(): Boolean = closing
 
     fun isOverlayShowing(): Boolean = overlay != null
 
     fun canDrawOverlay(context: Context): Boolean =
         try { Settings.canDrawOverlays(context) } catch (_: Exception) { false }
-
-    /**
-     * Hiện miếng dán. Trả về true nếu đã dán được, false nếu thiếu quyền.
-     * Nếu đang hiện thì tắt (bấm lần 2).
-     */
-    fun toggle(context: Context, source: String): Boolean {
-        if (isOverlayShowing()) {
-            TriggerSignals.record(source, "miếng dán đang hiện — bấm lần 2 tắt")
-            dismiss()
-            return true
-        }
-        return show(context, source)
-    }
 
     fun show(context: Context, source: String): Boolean {
         val ctx = context.applicationContext
@@ -90,14 +82,17 @@ object VoiceOverlayManager {
             }
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                dimAmount = 0f
             }
+            closing = false
             wm.addView(view, params)
+            registerHomeReceiver(ctx)
             try { view.requestFocus() } catch (_: Exception) {}
             overlay = view
             VoiceVisibility.isShowing = true
@@ -113,7 +108,7 @@ object VoiceOverlayManager {
                 dismissReceiver = r
                 try {
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                        ctx.registerReceiver(r, android.content.IntentFilter(VoiceVisibility.ACTION_DISMISS_VOICE), Context.RECEIVER_EXPORTED)
+                        ctx.registerReceiver(r, android.content.IntentFilter(VoiceVisibility.ACTION_DISMISS_VOICE), Context.RECEIVER_NOT_EXPORTED)
                     } else {
                         @Suppress("UnspecifiedRegisterReceiverFlag")
                         ctx.registerReceiver(r, android.content.IntentFilter(VoiceVisibility.ACTION_DISMISS_VOICE))
@@ -159,15 +154,21 @@ object VoiceOverlayManager {
         recognizer = AndroidSpeechRecognizer(ctx)
         val listenStart = VoiceTiming.beginListen()
         scope?.launch {
-            delay(150)
+            // Hiển thị "Đang kết nối..." ngay khi bắt đầu
+            Handler(Looper.getMainLooper()).post {
+                try { view.bind(VoiceSessionUiState.Listening(partialText = "", statusHint = "Đang kết nối...")) } catch (_: Exception) {}
+            }
             if (mySession != sessionId) return@launch
-            Handler(Looper.getMainLooper()).post { try { view.bind(VoiceSessionUiState.Listening()) } catch (_: Exception) {} }
+            // Bắt đầu nghe ngay - onReadyForSpeech sẽ tự đổi sang "Tôi nghe" khi sẵn sàng
             val result: SpeechResult? = try {
-                val r = recognizer?.listen(onPartial = { partial ->
-                    if (mySession == sessionId) Handler(Looper.getMainLooper()).post {
-                        try { view.bind(VoiceSessionUiState.Listening(partial)) } catch (_: Exception) {}
+                val r = recognizer?.listen(
+                    timeoutMs = com.lifepro.smartvoice.speech.SpeechRecognizerEngine.DEFAULT_LISTEN_TIMEOUT_MS,
+                    onPartial = { partial ->
+                        if (mySession == sessionId) Handler(Looper.getMainLooper()).post {
+                            try { view.bind(VoiceSessionUiState.Listening(partial)) } catch (_: Exception) {}
+                        }
                     }
-                })
+                )
                 VoiceTiming.endListen(listenStart)
                 r
             } catch (e: Exception) {
@@ -189,6 +190,7 @@ object VoiceOverlayManager {
 
     private fun closeAfter(delayMs: Long) {
         val mySession = sessionId
+        closing = true
         scope?.launch {
             delay(delayMs)
             if (mySession != sessionId) return@launch
@@ -196,7 +198,37 @@ object VoiceOverlayManager {
         }
     }
 
+    /** Bấm Home (hoặc mở Recent) khi đang có voice -> đóng ngay, nhả micro. */
+    private fun registerHomeReceiver(ctx: Context) {
+        if (homeReceiver != null) return
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: android.content.Intent?) {
+                if (i?.action != android.content.Intent.ACTION_CLOSE_SYSTEM_DIALOGS) return
+                val reason = i.getStringExtra("reason") ?: ""
+                // "assist" là do chính phím voice gây ra -> không đóng
+                if (reason == "homekey" || reason == "recentapps") {
+                    TriggerSignals.record("OverlayWindow", "Home/Recent ($reason) -> đóng voice")
+                    dismiss()
+                }
+            }
+        }
+        homeReceiver = r
+        try {
+            val f = android.content.IntentFilter(android.content.Intent.ACTION_CLOSE_SYSTEM_DIALOGS)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                ctx.registerReceiver(r, f, Context.RECEIVER_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                ctx.registerReceiver(r, f)
+            }
+        } catch (_: Exception) { homeReceiver = null }
+    }
+
     fun dismiss() {
+        closing = false
+        val hr = homeReceiver
+        homeReceiver = null
+        if (hr != null) try { appCtx?.unregisterReceiver(hr) } catch (_: Exception) {}
         try { recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
         try { tts?.shutdown() } catch (_: Exception) {}

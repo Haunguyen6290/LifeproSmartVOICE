@@ -58,7 +58,7 @@ class VoiceTriggerActivity : AppCompatActivity() {
             dismissReceiver = r
             try {
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                    registerReceiver(r, android.content.IntentFilter(VoiceVisibility.ACTION_DISMISS_VOICE), RECEIVER_EXPORTED)
+                    registerReceiver(r, android.content.IntentFilter(VoiceVisibility.ACTION_DISMISS_VOICE), RECEIVER_NOT_EXPORTED)
                 } else {
                     @Suppress("UnspecifiedRegisterReceiverFlag")
                     registerReceiver(r, android.content.IntentFilter(VoiceVisibility.ACTION_DISMISS_VOICE))
@@ -94,8 +94,7 @@ class VoiceTriggerActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (VoiceVisibility.isShowing && !finished) {
-            TriggerSignals.record("Activity", "bam lan 2 - tat (onNewIntent)")
-            try { finish(); overridePendingTransition(0, 0) } catch (_: Exception) {}
+            TriggerSignals.record("Activity", "đang nghe -> bỏ qua (V2 không tắt khi bấm lại)")
             return
         }
         if (!VoiceGate.tryClaim("Activity")) return

@@ -40,13 +40,11 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
 
     override fun onCreateContentView(): View {
         try { TriggerSignals.init(context) } catch (_: Exception) {}
-        try { VoiceVisibility.init(context) } catch (_: Exception) {}
-        try { VoiceGate.init(context) } catch (_: Exception) {}
         android.util.Log.i("SmartVoice", "Session onCreateContentView")
         try { TriggerSignals.record("Session", "onCreateContentView ENTER") } catch (_: Exception) {}
         val d = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, i: Intent?) {
-                if (i?.action == VoiceVisibility.ACTION_DISMISS_VOICE) {
+                if (i?.action == "com.lifepro.smartvoice.DISMISS_VOICE") {
                     try { TriggerSignals.record("Session", "nhan DISMISS broadcast -> hide") } catch (_: Exception) {}
                     try { hide() } catch (_: Exception) { try { finish() } catch (_: Exception) {} }
                 }
@@ -55,10 +53,10 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
         dismissReceiver = d
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(d, IntentFilter(VoiceVisibility.ACTION_DISMISS_VOICE), Context.RECEIVER_EXPORTED)
+                context.registerReceiver(d, IntentFilter("com.lifepro.smartvoice.DISMISS_VOICE"), Context.RECEIVER_NOT_EXPORTED)
             } else {
                 @Suppress("UnspecifiedRegisterReceiverFlag")
-                context.registerReceiver(d, IntentFilter(VoiceVisibility.ACTION_DISMISS_VOICE))
+                context.registerReceiver(d, IntentFilter("com.lifepro.smartvoice.DISMISS_VOICE"))
             }
         } catch (e: Exception) {
             try { TriggerSignals.record("Session", "registerReceiver fail: ${e.message}") } catch (_: Exception) {}
@@ -75,8 +73,7 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
                         try { TriggerSignals.record("Session-Key", "keyCode=$keyCode ${KeyEvent.keyCodeToString(keyCode)}") } catch (_: Exception) {}
                         val isVoice = keyCode == KeyEvent.KEYCODE_VOICE_ASSIST || keyCode == 219 || keyCode == 23 || keyCode == 66 || keyCode in 265..267
                         if (isVoice) {
-                            try { TriggerSignals.record("Session-Key", "voice key bam lan 2 -> tat") } catch (_: Exception) {}
-                            try { hide() } catch (_: Exception) { try { finish() } catch (_: Exception) {} }
+                            try { TriggerSignals.record("Session-Key", "voice key khi đang nghe -> bỏ qua") } catch (_: Exception) {}
                             return@setOnKeyListener true
                         }
                         if (keyCode == KeyEvent.KEYCODE_BACK) {
@@ -102,10 +99,7 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
                 override fun onReceive(c: Context?, i: Intent?) {
                     val act = i?.action ?: return
                     try { TriggerSignals.record("Session-Broadcast", "$act active=$sessionActive") } catch (_: Exception) {}
-                    if (sessionActive) {
-                        try { TriggerSignals.record("Session-Broadcast", "bam lan 2 giữa chừng -> tat ($act)") } catch (_: Exception) {}
-                        try { hide() } catch (_: Exception) { try { finish() } catch (_: Exception) {} }
-                    }
+                    // V2: bấm lại khi đang nghe -> bỏ qua, không tắt
                 }
             }
             triggerWhileShowingReceiver = r2
@@ -122,71 +116,53 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
     }
 
     override fun onShow(args: Bundle?, showFlags: Int) {
-        try { TriggerSignals.init(context) } catch (_: Exception) {}
-        try { VoiceVisibility.init(context) } catch (_: Exception) {}
-        try { VoiceGate.init(context) } catch (_: Exception) {}
         super.onShow(args, showFlags)
-        android.util.Log.i("SmartVoice", "Session onShow flags=$showFlags args=$args active=$sessionActive")
-        try { TriggerSignals.record("Session", "onShow flags=$showFlags args=$args active=$sessionActive gate=${VoiceGate.isHeld} showing=${VoiceVisibility.isShowing}") } catch (_: Exception) {}
+        android.util.Log.i("SmartVoice", "Session onShow flags=$showFlags")
+        try { TriggerSignals.record("Session", "onShow flags=$showFlags") } catch (_: Exception) {}
+
+        // HIỂN THỊ UI NGAY LẬP TỨC - không check, không delay
+        // Nguyên tắc: Android gọi onShow() → UI phải hiện trong < 16ms để không bị nháy màn hình Cài đặt phía sau
+        overlay?.bind(VoiceSessionUiState.Listening(statusHint = "Đang kết nối..."))
         try { overlay?.requestFocus() } catch (_: Exception) {}
-        // Dedup: 1 lần bấm cứng gửi 2 onShow liền nhau ~120ms — onShow thứ 2 là tiếng vang, bỏ (không tắt)
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (lastRealShowAt != 0L && now - lastRealShowAt < 500L && sessionActive) {
-            try { TriggerSignals.record("Session", "bỏ qua trùng (tiếng vang ${now - lastRealShowAt}ms) -> không tắt") } catch (_: Exception) {}
-            return
-        }
-        if (sessionActive) {
-            try { TriggerSignals.record("Session", "onShow bam lan 2 (active=true) -> tat") } catch (_: Exception) {}
-            try { hide() } catch (_: Exception) { try { finish() } catch (_: Exception) {} }
-            return
-        }
-        if (VoiceVisibility.isDismissCooldown()) {
-            val rem = VoiceVisibility.dismissCooldownRemaining()
-            try { TriggerSignals.record("Session", "onShow bi chan cooldown ${rem}ms (vua tat) -> tat") } catch (_: Exception) {}
-            try { hide() } catch (_: Exception) { try { finish() } catch (_: Exception) {} }
-            return
-        }
-        if (VoiceVisibility.isShowing) {
-            try { TriggerSignals.record("Session", "onShow bam lan 2 (showing=true) -> tat") } catch (_: Exception) {}
-            try { hide() } catch (_: Exception) { try { finish() } catch (_: Exception) {} }
-            return
-        }
-        if (VoiceGate.isHeld) {
-            try { TriggerSignals.record("Session", "onShow bi chan (gate) -> tat") } catch (_: Exception) {}
-            try { hide() } catch (_: Exception) { try { finish() } catch (_: Exception) {} }
-            VoiceVisibility.isShowing = false
-            try { VoiceGate.release() } catch (_: Exception) {}
-            return
-        }
-        if (!VoiceGate.tryClaim("Session")) {
-            try { TriggerSignals.record("Session", "onShow bi chan (gate claim fail)") } catch (_: Exception) {}
-            try { finish() } catch (_: Exception) {}; return
-        }
-        sessionActive = true
-        VoiceVisibility.isShowing = true
-        lastRealShowAt = android.os.SystemClock.elapsedRealtime()
+
+        // Cleanup session trước (nếu có)
         try { recognizer?.destroy() } catch (_: Exception) {}
-        try { tts?.shutdown() } catch (_:Exception) {}
-        overlay?.bind(VoiceSessionUiState.Listening())
+        try { tts?.shutdown() } catch (_: Exception) {}
+
+        // Đánh dấu session đang hoạt động
+        sessionActive = true
+
+        // Init TTS
         tts = TtsManager(context).also { mgr ->
             scope.launch {
                 try {
                     val voice = com.lifepro.smartvoice.settings.SmartVoiceSettings(context).ttsVoice.first()
                     mgr.init(voice)
-                } catch (_: Exception) { try { mgr.init("female") } catch (_:Exception) {} }
+                } catch (_: Exception) {
+                    try { mgr.init("female") } catch (_: Exception) {}
+                }
             }
         }
+
+        // Bắt đầu nghe
         recognizer = AndroidSpeechRecognizer(context)
         val listenStart = VoiceTiming.beginListen()
         scope.launch {
-            overlay?.bind(VoiceSessionUiState.Listening())
             var result: SpeechResult? = null
-            try { result = recognizer?.listen(onPartial = { partial -> overlay?.bind(VoiceSessionUiState.Listening(partial)) }) } catch (e: Exception) {
+            try {
+                result = recognizer?.listen(
+                    onPartial = { partial ->
+                        overlay?.bind(VoiceSessionUiState.Listening(partial))
+                    }
+                )
+            } catch (e: Exception) {
                 android.util.Log.e("SmartVoice", "listen crash", e)
-                result = SpeechResult.Error(-1, e.message ?: "Loi nhan dien")
+                result = SpeechResult.Error(-1, e.message ?: "Lỗi nhận diện")
             }
             val listenMs = VoiceTiming.endListen(listenStart)
             android.util.Log.i("SmartVoice", "listen result=$result listenMs=${listenMs}ms")
+
+            // Xử lý kết quả - GIỮ NGUYÊN pipeline (mở app, AI, action...)
             pipeline.handleSpeechResult(result)
         }
     }
@@ -200,18 +176,23 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
         }
     }
 
-    override fun onHide() { try { TriggerSignals.record("Session", "onHide active=$sessionActive") } catch (_: Exception) {}; super.onHide(); sessionActive = false; VoiceVisibility.isShowing = false; VoiceVisibility.markDismissed(); try { recognizer?.cancel() } catch (_:Exception) {}; VoiceGate.release() }
+    override fun onHide() {
+        try { TriggerSignals.record("Session", "onHide active=$sessionActive") } catch (_: Exception) {}
+        super.onHide()
+        sessionActive = false
+        try { recognizer?.cancel() } catch (_:Exception) {}
+    }
     override fun onDestroy() {
         try { TriggerSignals.record("Session", "onDestroy active=$sessionActive") } catch (_: Exception) {}
         super.onDestroy()
         sessionActive = false
-        VoiceVisibility.isShowing = false
-        VoiceVisibility.markDismissed()
         dismissReceiver?.let { try { context.unregisterReceiver(it) } catch (_:Exception) {} }
         dismissReceiver = null
         triggerWhileShowingReceiver?.let { try { context.unregisterReceiver(it) } catch (_:Exception) {} }
         triggerWhileShowingReceiver = null
-        try { recognizer?.destroy() } catch (_:Exception) {}; try { tts?.shutdown() } catch (_:Exception) {}; scope.cancel(); VoiceGate.release()
+        try { recognizer?.destroy() } catch (_:Exception) {}
+        try { tts?.shutdown() } catch (_:Exception) {}
+        scope.cancel()
     }
     fun setGeminiApiKey(key: String) { geminiApiKey = key; pipeline.geminiApiKey = key }
 }

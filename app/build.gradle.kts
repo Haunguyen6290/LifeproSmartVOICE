@@ -1,6 +1,14 @@
-﻿plugins {
+import java.util.Properties
+
+plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+}
+
+// Mật khẩu khóa ký đọc từ local.properties (không commit): signing.storePassword / signing.keyPassword
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { this.load(it) }
 }
 
 android {
@@ -9,17 +17,17 @@ android {
     signingConfigs {
         create("release") {
             storeFile = file("../release.keystore")
-            storePassword = "lifepro123"
-            keyAlias = "lifepro"
-            keyPassword = "lifepro123"
+            storePassword = localProps.getProperty("signing.storePassword", "")
+            keyAlias = localProps.getProperty("signing.keyAlias", "lifepro")
+            keyPassword = localProps.getProperty("signing.keyPassword", "")
         }
     }
     defaultConfig {
         applicationId = "com.lifepro.smartvoice"
         minSdk = 28
         targetSdk = 34
-        versionCode = 27
-        versionName = "1.0.1-Huong2-J11-0925-1800"
+        versionCode = 38
+        versionName = "2.5.2"
     }
     buildTypes {
         release {

@@ -31,7 +31,7 @@ class VoiceAccessibilityService : AccessibilityService() {
         if (!isVoice) return super.onKeyEvent(event)
         try { TriggerSignals.init(this) } catch (_: Exception) {}
         try { TriggerSignals.record("A11y-Key", "keyCode=$kc ${KeyEvent.keyCodeToString(kc)} -> Dispatcher") } catch (_: Exception) {}
-        // Nếu đang hiện thì tắt (bấm lần 2), không thì mở — dùng chung 1 cửa, không vo.
+        // V2: chỉ mở; đang nghe thì Dispatcher bỏ qua — dùng chung 1 cửa, không vo.
         return try {
             VoiceDispatcher.request(this, "a11y-$kc")
             true // đã xử lý, không đẩy tiếp về launcher (tránh nhảy lung tung)

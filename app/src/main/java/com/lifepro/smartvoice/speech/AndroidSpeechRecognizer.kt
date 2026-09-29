@@ -26,6 +26,9 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
             cont.resume(SpeechResult.Error(-1, "Nhận diện giọng nói không khả dụng"))
             return@suspendCancellableCoroutine
         }
+        // Tắt loa tạm thời để tránh tiếng nhạc/radio nhảy vào micro
+        com.lifepro.smartvoice.audio.AudioDucker.duck(context)
+
         recognizer?.destroy()
         lastPartialText = ""
         lastPartialAtMs = 0L
@@ -40,6 +43,8 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
             finished = true
             timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
             stableRunnable?.let { mainHandler.removeCallbacks(it) }
+            // Phục hồi âm lượng loa
+            com.lifepro.smartvoice.audio.AudioDucker.unduck(context)
             if (cont.isActive) cont.resume(result)
         }
         val runnable = Runnable {
@@ -50,6 +55,8 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
             val result = if (fallback.isNotEmpty()) SpeechResult.Success(fallback)
                 else SpeechResult.Error(SpeechRecognizer.ERROR_SPEECH_TIMEOUT, "Hết thời gian chờ", fallback)
             try { recognizer?.cancel() } catch (_: Exception) {}
+            // Phục hồi âm lượng loa
+            com.lifepro.smartvoice.audio.AudioDucker.unduck(context)
             if (cont.isActive) cont.resume(result)
         }
         timeoutRunnable = runnable
@@ -92,13 +99,8 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
                     extendDeadlineIfNeeded()
                     scheduleStableCheck {}
                 },
-                onResult = { result ->
-                    if (timedOut || finished) return@createListener
-                    finished = true
-                    mainHandler.removeCallbacks(runnable)
-                    stableRunnable?.let { mainHandler.removeCallbacks(it) }
-                    if (cont.isActive) cont.resume(result)
-                }
+                // V2.5.2: đi qua finishOnce để luôn mở lại loa (trước đây sót unduck)
+                onResult = { result -> finishOnce(result) }
             ))
         }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -119,6 +121,8 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
             finished = true
             mainHandler.removeCallbacks(runnable)
             stableRunnable?.let { mainHandler.removeCallbacks(it) }
+            // Phục hồi âm lượng loa khi bị hủy
+            com.lifepro.smartvoice.audio.AudioDucker.unduck(context)
             cancel()
         }
     }
@@ -161,7 +165,12 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
         onResult: (SpeechResult) -> Unit
     ): RecognitionListener =
         object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onReadyForSpeech(params: Bundle?) {
+                // Phát âm "típ" báo sẵn sàng → người dùng nghe thấy → giờ mới nói → không miss từ đầu
+                try {
+                    com.lifepro.smartvoice.audio.ReadyBeep.play(context)
+                } catch (_: Exception) {}
+            }
             override fun onBeginningOfSpeech() { onSpeechDetected() }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}

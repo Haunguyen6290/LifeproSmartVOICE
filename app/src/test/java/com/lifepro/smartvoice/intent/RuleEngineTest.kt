@@ -29,13 +29,16 @@ class RuleEngineTest {
         assertEquals(VoiceIntent.SearchYoutube("Trịnh Công Sơn"), rule.parse("tìm Trịnh Công Sơn trên youtube"))
     }
 
+    // "mở/bật nhạc ..." có thể bật autoPlay (tính năng V1) — ở đây chỉ kiểm tra đúng loại lệnh + từ khóa
+    private fun ytQuery(text: String): String? = (rule.parse(text) as? VoiceIntent.SearchYoutube)?.query
+
     @Test fun searchYoutube_openMusicVariants() {
-        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở nhạc Sơn Tùng trên youtube"))
-        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở nhạc Sơn Tùng bằng youtube"))
-        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở nhạc Sơn Tùng với youtube"))
-        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("bật nhạc Sơn Tùng qua youtube"))
-        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở nhạc Sơn Tùng"))
-        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở youtube tìm Sơn Tùng"))
+        assertEquals("Sơn Tùng", ytQuery("mở nhạc Sơn Tùng trên youtube"))
+        assertEquals("Sơn Tùng", ytQuery("mở nhạc Sơn Tùng bằng youtube"))
+        assertEquals("Sơn Tùng", ytQuery("mở nhạc Sơn Tùng với youtube"))
+        assertEquals("Sơn Tùng", ytQuery("bật nhạc Sơn Tùng qua youtube"))
+        assertEquals("Sơn Tùng", ytQuery("mở nhạc Sơn Tùng"))
+        assertEquals("Sơn Tùng", ytQuery("mở youtube tìm Sơn Tùng"))
     }
 
     @Test fun openApp_newApps() {
