@@ -1,10 +1,8 @@
 package com.lifepro.smartvoice.telemetry
 
 import android.app.DownloadManager
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -20,6 +18,8 @@ import org.json.JSONArray
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * V2.6.12: tự kiểm tra bản mới (OTA nội bộ, không qua CH Play).
@@ -30,15 +30,28 @@ import java.net.URL
  */
 object AppUpdater {
     private const val TAG = "AppUpdater"
+    private const val CHECK_COOLDOWN_MS = 15L * 60L * 1000L // 15 phút
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val checking = AtomicBoolean(false)
+    private val lastCheckedAtMs = AtomicLong(0L)
 
     /** app_id gửi lên Supabase: 'lifepro' (bản JIDO ghi đè thành 'jido'). */
     var appId: String = "lifepro"
 
-    fun check(context: Context) {
+    fun check(context: Context, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastCheckedAtMs.get() < CHECK_COOLDOWN_MS) {
+            Log.d(TAG, "Vừa kiểm tra cập nhật gần đây, bỏ qua")
+            return
+        }
+        if (!checking.compareAndSet(false, true)) {
+            Log.d(TAG, "Đang có luồng kiểm tra cập nhật khác chạy, bỏ qua")
+            return
+        }
         val appCtx = context.applicationContext
         scope.launch {
             try {
+                lastCheckedAtMs.set(System.currentTimeMillis())
                 val rel = fetchLatest(appCtx) ?: return@launch
                 if (rel.versionCode <= BuildConfig.VERSION_CODE) {
                     Log.d(TAG, "Đang ở bản mới nhất (${BuildConfig.VERSION_CODE})")
@@ -49,6 +62,8 @@ object AppUpdater {
                 withContext(Dispatchers.Main) { promptInstall(appCtx, file, rel) }
             } catch (e: Exception) {
                 Log.w(TAG, "check update: ${e.message}")
+            } finally {
+                checking.set(false)
             }
         }
     }
@@ -128,11 +143,19 @@ object AppUpdater {
     }
 
     private suspend fun downloadApk(appCtx: Context, rel: Release): File? = withContext(Dispatchers.IO) {
-        val fileName = rel.apkPath.substringAfterLast("/").ifBlank { "update_${rel.versionCode}.apk" }
+        val rawName = rel.apkPath.substringAfterLast("/").ifBlank { "update_${rel.versionCode}.apk" }
+        val fileName = "ota_c${rel.versionCode}_$rawName"
         val dest = File(appCtx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
         if (dest.exists() && dest.length() > 0) {
-            Log.d(TAG, "APK đã tải trước đó: $dest")
-            return@withContext dest
+            // Xác thực file APK đã tải trước đó còn nguyên vẹn (không bị lỗi/tải dở)
+            val validInfo = try { appCtx.packageManager.getPackageArchiveInfo(dest.absolutePath, 0) } catch (_: Exception) { null }
+            if (validInfo != null) {
+                Log.d(TAG, "APK đã tải trước đó (hợp lệ): $dest")
+                return@withContext dest
+            } else {
+                Log.w(TAG, "APK cũ bị hỏng/tải dở, xóa để tải lại: $dest")
+                try { dest.delete() } catch (_: Exception) {}
+            }
         }
         val dlUrl = fetchDownloadUrl(rel.apkPath) ?: return@withContext null
         try {
@@ -193,15 +216,28 @@ object AppUpdater {
         }
     }
 
-    /** Dọn file APK cũ sau khi đã lên bản mới (tránh đầy bộ nhớ box). */
+    /** Dọn file APK cũ (versionCode <= bản đang chạy) để tránh đầy bộ nhớ box. */
     fun cleanupOldApks(context: Context) {
         try {
             val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return
-            dir.listFiles { f -> f.name.endsWith(".apk") }?.forEach { f ->
+            val pm = context.packageManager
+            val curCode = BuildConfig.VERSION_CODE.toLong()
+            dir.listFiles { f -> f.isFile && f.name.endsWith(".apk") }?.forEach { f ->
                 try {
-                    // Giữ file của version hiện tại trở lên, xóa file cũ hơn
-                    val verInName = Regex("""v(\d+)""").find(f.name)?.groupValues?.getOrNull(1)?.toIntOrNull()
-                    if (verInName != null && verInName < BuildConfig.VERSION_CODE) f.delete()
+                    val pkgInfo = pm.getPackageArchiveInfo(f.absolutePath, 0)
+                    val apkCode: Long? = if (pkgInfo != null) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            pkgInfo.longVersionCode
+                        } else {
+                            @Suppress("DEPRECATION")
+                            pkgInfo.versionCode.toLong()
+                        }
+                    } else {
+                        Regex("""ota_c(\d+)_""").find(f.name)?.groupValues?.getOrNull(1)?.toLongOrNull()
+                    }
+                    if (apkCode != null && apkCode <= curCode) {
+                        f.delete()
+                    }
                 } catch (_: Exception) {}
             }
         } catch (_: Exception) {}
