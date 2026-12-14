@@ -18,6 +18,7 @@ class VoiceSessionOverlayView @JvmOverloads constructor(
     private val tvPartial: TextView
     private val tvHeard: TextView
     private val tvBrand: TextView
+    private val voiceCard: android.view.View?
     private var onDismiss: (() -> Unit)? = null
 
     init {
@@ -30,12 +31,34 @@ class VoiceSessionOverlayView @JvmOverloads constructor(
         tvPartial = findViewById(R.id.tvPartial)
         tvHeard = findViewById(R.id.tvHeard)
         tvBrand = findViewById(R.id.tvBrand)
+        voiceCard = findViewById(R.id.voiceCard)
         setOnClickListener { onDismiss?.invoke() }
         findViewById<android.view.View>(R.id.overlayScrim)?.setOnClickListener { onDismiss?.invoke() }
-        findViewById<android.view.View>(R.id.voiceCard)?.setOnClickListener { }
+        voiceCard?.setOnClickListener { }
     }
 
     fun setOnDismiss(action: () -> Unit) { onDismiss = action }
+
+    /** V3.0: sóng âm phản ứng theo giọng nói thật. */
+    fun setAudioLevel(rmsdB: Float) {
+        waveform?.setAudioLevel(rmsdB)
+        waveformLeft?.setAudioLevel(rmsdB)
+        waveformRight?.setAudioLevel(rmsdB)
+    }
+
+    /** V3.0: hiệu ứng trượt lên + hiện mờ 160ms mượt mắt khi mở overlay. */
+    fun playEnterAnimation() {
+        val card = voiceCard ?: return
+        val dy = 24f * resources.displayMetrics.density
+        card.animate().cancel()
+        card.alpha = 0f
+        card.translationY = dy
+        card.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(160L)
+            .start()
+    }
 
     private fun startWave() {
         waveform?.start()

@@ -9,7 +9,12 @@ interface SpeechRecognizerEngine {
      * Không có hạn chót thì lời gọi này chờ vô hạn, lớp nổi không bao giờ đóng và
      * app coi như đơ luôn từ lần đó — đúng triệu chứng "nói vài lần rồi mất phản hồi".
      */
-    suspend fun listen(timeoutMs: Long = DEFAULT_LISTEN_TIMEOUT_MS, onPartial: ((String) -> Unit)? = null): SpeechResult
+    suspend fun listen(
+        timeoutMs: Long = DEFAULT_LISTEN_TIMEOUT_MS,
+        onPartial: ((String) -> Unit)? = null,
+        onReady: (() -> Unit)? = null,
+        onRms: ((Float) -> Unit)? = null
+    ): SpeechResult
     fun cancel()
     fun destroy()
 

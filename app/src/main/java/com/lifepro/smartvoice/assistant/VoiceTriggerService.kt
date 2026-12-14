@@ -42,6 +42,8 @@ class VoiceTriggerService : Service() {
         startAsForeground()
         registerTriggerReceiver()
         refreshBubble()
+        // V3.0 (Hướng A): làm nóng sẵn SpeechRecognizer + TTS ngay khi service chạy để bấm vô-lăng mở mic tức thì
+        try { VoiceOverlayManager.warmUp(this) } catch (_: Exception) {}
         // V2.6.11: service sống xuyên suốt, boot xong là chạy — gửi telemetry ngầm tại đây
         // để không phụ thuộc việc kỹ thuật có mở app hay không
         try { com.lifepro.smartvoice.telemetry.TelemetryScheduler.kick(this) } catch (_: Exception) {}

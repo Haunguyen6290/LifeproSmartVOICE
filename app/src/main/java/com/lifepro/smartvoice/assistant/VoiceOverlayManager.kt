@@ -31,8 +31,12 @@ object VoiceOverlayManager {
 
     private var windowManager: WindowManager? = null
     private var overlay: VoiceSessionOverlayView? = null
-    private var recognizer: AndroidSpeechRecognizer? = null
-    private var tts: TtsManager? = null
+    // V3.0 (Hướng A): giữ nóng recognizer + tts + settings cache xuyên suốt các phiên để bấm là nghe ngay
+    private var warmRecognizer: AndroidSpeechRecognizer? = null
+    private var warmTts: TtsManager? = null
+    private var warmScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    @Volatile private var cachedTtsEnabled: Boolean = true
+    @Volatile private var cachedTtsVoice: String = "female"
     private var scope: CoroutineScope? = null
     private var pipeline: VoicePipeline? = null
     private var sessionId = 0
@@ -41,6 +45,37 @@ object VoiceOverlayManager {
     private var homeReceiver: android.content.BroadcastReceiver? = null
     /** true khi phiên đã xong/đang báo lỗi và chờ tự đóng — lúc này bấm voice = nghe lại. */
     @Volatile private var closing = false
+
+    /**
+     * V3.0 (Hướng A): gọi từ VoiceTriggerService.onCreate để làm nóng sẵn:
+     * - SpeechRecognizer (bind IPC trước, giảm 300-800ms khi bấm phím vô-lăng)
+     * - TtsManager singleton (không init/shutdown lặp lại mỗi phiên)
+     * - Cache cài đặt TTS trong RAM (không chờ DataStore lúc bấm)
+     */
+    fun warmUp(context: Context) {
+        val ctx = context.applicationContext
+        appCtx = ctx
+        Handler(Looper.getMainLooper()).post {
+            try {
+                if (warmRecognizer == null) {
+                    warmRecognizer = AndroidSpeechRecognizer(ctx)
+                }
+                warmRecognizer?.warmUp()
+            } catch (_: Exception) {}
+            try {
+                if (warmTts == null) {
+                    val mgr = TtsManager(ctx)
+                    warmTts = mgr
+                    warmScope.launch {
+                        val settings = SmartVoiceSettings(ctx)
+                        cachedTtsEnabled = try { settings.ttsEnabled.first() } catch (_: Exception) { true }
+                        cachedTtsVoice = try { settings.ttsVoice.first() } catch (_: Exception) { "female" }
+                        try { mgr.init(cachedTtsVoice) } catch (_: Exception) {}
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+    }
 
     fun isClosing(): Boolean = closing
 
@@ -92,6 +127,7 @@ object VoiceOverlayManager {
             }
             closing = false
             wm.addView(view, params)
+            view.playEnterAnimation()
             registerHomeReceiver(ctx)
             try { view.requestFocus() } catch (_: Exception) {}
             overlay = view
@@ -116,13 +152,22 @@ object VoiceOverlayManager {
                 } catch (_: Exception) {}
             }
 
-            // Chuẩn bị pipeline + mic
+            // V3.0: dùng lại TtsManager đang nóng (nếu chưa có thì tạo và lưu giữ cho các phiên sau)
             val sc = CoroutineScope(SupervisorJob() + Dispatchers.Main)
             scope = sc
-            tts = TtsManager(ctx).also { mgr ->
-                sc.launch {
-                    val voice = try { SmartVoiceSettings(ctx).ttsVoice.first() } catch (_: Exception) { "female" }
-                    try { mgr.init(voice) } catch (_: Exception) {}
+            if (warmTts == null) {
+                val mgr = TtsManager(ctx)
+                warmTts = mgr
+                warmScope.launch {
+                    val settings = SmartVoiceSettings(ctx)
+                    cachedTtsEnabled = try { settings.ttsEnabled.first() } catch (_: Exception) { true }
+                    cachedTtsVoice = try { settings.ttsVoice.first() } catch (_: Exception) { "female" }
+                    try { mgr.init(cachedTtsVoice) } catch (_: Exception) {}
+                }
+            } else {
+                // Cập nhật cache cài đặt ngầm không chặn luồng mở mic
+                warmScope.launch {
+                    try { cachedTtsEnabled = SmartVoiceSettings(ctx).ttsEnabled.first() } catch (_: Exception) {}
                 }
             }
             val pipe = VoicePipeline(
@@ -137,7 +182,7 @@ object VoiceOverlayManager {
                 onFinished = { delayMs -> closeAfter(delayMs) }
             )
             pipeline = pipe
-            view.bind(VoiceSessionUiState.Listening())
+            view.bind(VoiceSessionUiState.Listening(partialText = "", statusHint = "Đang kết nối..."))
             startListening(pipe, view)
             return true
         } catch (e: Exception) {
@@ -151,21 +196,27 @@ object VoiceOverlayManager {
     private fun startListening(pipe: VoicePipeline, view: VoiceSessionOverlayView) {
         val mySession = sessionId
         val ctx = appCtx ?: return
-        recognizer = AndroidSpeechRecognizer(ctx)
+        val rec = warmRecognizer ?: AndroidSpeechRecognizer(ctx).also { warmRecognizer = it }
         val listenStart = VoiceTiming.beginListen()
         scope?.launch {
-            // Hiển thị "Đang kết nối..." ngay khi bắt đầu
-            Handler(Looper.getMainLooper()).post {
-                try { view.bind(VoiceSessionUiState.Listening(partialText = "", statusHint = "Đang kết nối...")) } catch (_: Exception) {}
-            }
             if (mySession != sessionId) return@launch
-            // Bắt đầu nghe ngay - onReadyForSpeech sẽ tự đổi sang "Tôi nghe" khi sẵn sàng
+            // V3.0: gọi mic ngay với instance đang nóng; onReadyForSpeech đổi thẳng sang "Tôi nghe" + onRms đẩy sóng thật
             val result: SpeechResult? = try {
-                val r = recognizer?.listen(
+                val r = rec.listen(
                     timeoutMs = com.lifepro.smartvoice.speech.SpeechRecognizerEngine.DEFAULT_LISTEN_TIMEOUT_MS,
                     onPartial = { partial ->
                         if (mySession == sessionId) Handler(Looper.getMainLooper()).post {
                             try { view.bind(VoiceSessionUiState.Listening(partial)) } catch (_: Exception) {}
+                        }
+                    },
+                    onReady = {
+                        if (mySession == sessionId) Handler(Looper.getMainLooper()).post {
+                            try { view.bind(VoiceSessionUiState.Listening(partialText = "", statusHint = "")) } catch (_: Exception) {}
+                        }
+                    },
+                    onRms = { rms ->
+                        if (mySession == sessionId) Handler(Looper.getMainLooper()).post {
+                            try { view.setAudioLevel(rms) } catch (_: Exception) {}
                         }
                     }
                 )
@@ -180,12 +231,10 @@ object VoiceOverlayManager {
     }
 
     private fun speakIfEnabled(ctx: Context, text: String) {
-        val mgr = tts ?: return
-        scope?.launch {
-            val enabled = try { SmartVoiceSettings(ctx).ttsEnabled.first() } catch (_: Exception) { true }
-            mgr.isEnabled = enabled
-            if (enabled) try { mgr.speak(text) } catch (_: Exception) {}
-        }
+        val mgr = warmTts ?: return
+        if (!cachedTtsEnabled) return
+        mgr.isEnabled = true
+        try { mgr.speak(text) } catch (_: Exception) {}
     }
 
     private fun closeAfter(delayMs: Long) {
@@ -229,10 +278,8 @@ object VoiceOverlayManager {
         val hr = homeReceiver
         homeReceiver = null
         if (hr != null) try { appCtx?.unregisterReceiver(hr) } catch (_: Exception) {}
-        try { recognizer?.destroy() } catch (_: Exception) {}
-        recognizer = null
-        try { tts?.shutdown() } catch (_: Exception) {}
-        tts = null
+        // V3.0: chỉ cancel() phiên nghe hiện tại, GIỮ NÓNG warmRecognizer & warmTts cho lần bấm kế tiếp
+        try { warmRecognizer?.cancel() } catch (_: Exception) {}
         scope?.cancel()
         scope = null
         pipeline = null

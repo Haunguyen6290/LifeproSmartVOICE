@@ -28,7 +28,10 @@ class VoicePipeline(
     private val onSpeak: (String) -> Unit,
     private val onFinished: (delayMs: Long) -> Unit
 ) {
-    private val ruleEngine = RuleEngine()
+    companion object {
+        private val sharedRuleEngine = RuleEngine()
+    }
+    private val ruleEngine = sharedRuleEngine
     private val logger = CommandLogger(context)
     var geminiApiKey: String = ""
 

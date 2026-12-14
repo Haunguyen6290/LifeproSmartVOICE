@@ -13,6 +13,7 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
 
     private var recognizer: SpeechRecognizer? = null
     private var listening = false
+    private var needsRecreate = false
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var timeoutRunnable: Runnable? = null
     private var stableRunnable: Runnable? = null
@@ -21,7 +22,34 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
     private var lastPartialText: String = ""
     private var lastPartialAtMs: Long = 0L
 
-    override suspend fun listen(timeoutMs: Long, onPartial: ((String) -> Unit)?): SpeechResult = suspendCancellableCoroutine { cont ->
+    /**
+     * V3.0 (Hướng A): tạo sẵn SpeechRecognizer trên Main thread khi service khởi chạy
+     * để bind IPC trước — khi bấm phím vô-lăng chỉ việc gọi startListening() ngay lập tức.
+     */
+    fun warmUp() {
+        val action = Runnable {
+            try {
+                if (!SpeechRecognizer.isRecognitionAvailable(context)) return@Runnable
+                if (recognizer == null || needsRecreate) {
+                    try { recognizer?.destroy() } catch (_: Exception) {}
+                    recognizer = SpeechRecognizer.createSpeechRecognizer(context.applicationContext)
+                    needsRecreate = false
+                }
+            } catch (_: Exception) {}
+        }
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            action.run()
+        } else {
+            mainHandler.post(action)
+        }
+    }
+
+    override suspend fun listen(
+        timeoutMs: Long,
+        onPartial: ((String) -> Unit)?,
+        onReady: (() -> Unit)?,
+        onRms: ((Float) -> Unit)?
+    ): SpeechResult = suspendCancellableCoroutine { cont ->
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             cont.resume(SpeechResult.Error(-1, "Nhận diện giọng nói không khả dụng"))
             return@suspendCancellableCoroutine
@@ -29,7 +57,14 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
         // Tắt loa tạm thời để tránh tiếng nhạc/radio nhảy vào micro
         com.lifepro.smartvoice.audio.AudioDucker.duck(context)
 
-        recognizer?.destroy()
+        // V3.0: giữ lại SpeechRecognizer đang nóng nếu còn khỏe; chỉ hủy & tạo lại khi bị lỗi phiên trước
+        if (needsRecreate) {
+            try { recognizer?.destroy() } catch (_: Exception) {}
+            recognizer = null
+            needsRecreate = false
+        } else if (listening) {
+            try { recognizer?.cancel() } catch (_: Exception) {}
+        }
         lastPartialText = ""
         lastPartialAtMs = 0L
         // Dọn hẹn chốt sớm còn sót từ lần trước (nếu có)
@@ -89,20 +124,23 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
             stableRunnable = r
             mainHandler.postDelayed(r, SpeechRecognizerEngine.SILENCE_COMPLETE_MS + 80)
         }
-        recognizer = SpeechRecognizer.createSpeechRecognizer(context).apply {
-            setRecognitionListener(createListener(
-                onSpeechDetected = { extendDeadlineIfNeeded() },
-                onPartial = { text ->
-                    lastPartialText = text
-                    lastPartialAtMs = android.os.SystemClock.uptimeMillis()
-                    try { onPartial?.invoke(text) } catch (_: Exception) {}
-                    extendDeadlineIfNeeded()
-                    scheduleStableCheck {}
-                },
-                // V2.5.2: đi qua finishOnce để luôn mở lại loa (trước đây sót unduck)
-                onResult = { result -> finishOnce(result) }
-            ))
+        val sr = recognizer ?: SpeechRecognizer.createSpeechRecognizer(context.applicationContext).also {
+            recognizer = it
         }
+        sr.setRecognitionListener(createListener(
+            onReady = { try { onReady?.invoke() } catch (_: Exception) {} },
+            onRms = { rms -> try { onRms?.invoke(rms) } catch (_: Exception) {} },
+            onSpeechDetected = { extendDeadlineIfNeeded() },
+            onPartial = { text ->
+                lastPartialText = text
+                lastPartialAtMs = android.os.SystemClock.uptimeMillis()
+                try { onPartial?.invoke(text) } catch (_: Exception) {}
+                extendDeadlineIfNeeded()
+                scheduleStableCheck {}
+            },
+            // V2.5.2: đi qua finishOnce để luôn mở lại loa (trước đây sót unduck)
+            onResult = { result -> finishOnce(result) }
+        ))
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN")
@@ -160,19 +198,22 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
     }
 
     private fun createListener(
+        onReady: () -> Unit,
+        onRms: (Float) -> Unit,
         onSpeechDetected: () -> Unit,
         onPartial: (String) -> Unit,
         onResult: (SpeechResult) -> Unit
     ): RecognitionListener =
         object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
-                // Phát âm "típ" báo sẵn sàng → người dùng nghe thấy → giờ mới nói → không miss từ đầu
+                // V3.0: đồng bộ ngay tiếng "típ" + đổi UI sang "Tôi nghe"
                 try {
                     com.lifepro.smartvoice.audio.ReadyBeep.play(context)
                 } catch (_: Exception) {}
+                onReady()
             }
             override fun onBeginningOfSpeech() { onSpeechDetected() }
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onRmsChanged(rmsdB: Float) { onRms(rmsdB) }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onPartialResults(partialResults: Bundle?) {
@@ -194,6 +235,13 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
             }
             override fun onError(error: Int) {
                 listening = false
+                if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                    error == SpeechRecognizer.ERROR_CLIENT ||
+                    error == SpeechRecognizer.ERROR_AUDIO ||
+                    error == SpeechRecognizer.ERROR_SERVER
+                ) {
+                    needsRecreate = true
+                }
                 if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
                     val partial = lastPartialText.trim()
                     if (partial.isNotEmpty()) { onResult(SpeechResult.Success(partial)); return }
