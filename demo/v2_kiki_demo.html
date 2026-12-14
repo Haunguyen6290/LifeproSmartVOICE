@@ -1,0 +1,103 @@
+<title>SmartVOICE V2 một chạm</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b1411;--panel:#13201b;--line:#24362f;--ink:#e6f2ec;--mute:#8aa399;--green:#2fd67b;--navy:#0f2350;--warn:#ffb547;--err:#ff6b6b}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 "Be Vietnam Pro",system-ui,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding-inline:16px;padding-block:24px 48px;display:grid;gap:20px}
+h1{font-size:26px;font-weight:800;margin:0;text-wrap:balance}
+.sub{color:var(--mute);margin:4px 0 0}
+.grid{display:grid;grid-template-columns:1.4fr 1fr;gap:20px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.screen{position:relative;aspect-ratio:16/9;max-width:100%;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,#1c2b4a,#0e1626);border:1px solid var(--line)}
+.app{position:absolute;inset:0;display:grid;place-items:center;color:#c9d6f0;font-weight:600;font-size:18px;text-align:center;padding:16px}
+.ov{position:absolute;left:0;right:0;bottom:0;height:42%;background:linear-gradient(0deg,rgba(10,90,50,.95),rgba(20,140,80,.55) 70%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 16px 18px;gap:8px;transition:opacity .25s,transform .25s}
+.ov[hidden]{display:none!important}
+.wave{display:flex;gap:4px;height:28px;align-items:center}
+.wave i{width:5px;border-radius:3px;background:#fff;height:6px}
+.on .wave i{animation:w .9s ease-in-out infinite}
+.wave i:nth-child(2n){animation-delay:.15s}.wave i:nth-child(3n){animation-delay:.3s}
+@keyframes w{50%{height:26px}}
+@media(prefers-reduced-motion:reduce){.on .wave i{animation:none;height:16px}}
+.say{font-size:17px;font-weight:600;text-align:center;min-height:1.5em}
+.st{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#d8ffe9}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px}
+button,select{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:10px 14px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.mic{background:var(--green);color:#04210f;font-weight:800;border:0}
+.side{display:grid;gap:14px;align-content:start}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.box h2{font-size:14px;margin:0 0 8px;letter-spacing:.04em}
+.fsm{display:flex;flex-wrap:wrap;gap:6px}
+.fsm span{padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mute);font-size:13px}
+.fsm span.cur{background:var(--green);color:#04210f;border-color:var(--green);font-weight:700}
+#log{font:12px/1.6 "JetBrains Mono",monospace;height:190px;overflow:auto;color:var(--mute);margin:0;white-space:pre-wrap}
+#log b{color:var(--ink);font-weight:400}
+table{width:100%;border-collapse:collapse;font-size:14px}
+.tw{overflow-x:auto}
+th{background:var(--navy);color:#fff;text-align:left;padding:8px 10px;font-weight:600}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{color:var(--mute);white-space:nowrap}
+.ok{color:var(--green)}.no{color:var(--err)}
+</style>
+<div class="wrap">
+<header><h1>Lifepro SmartVOICE V2 — bấm một lần, nói xong tự làm</h1>
+<p class="sub">Mô phỏng màn hình xe. Bấm các nút bên dưới để thử đúng các tình huống ngoài đời.</p></header>
+<div class="grid">
+ <div style="display:grid;gap:12px">
+  <div class="screen"><div class="app" id="app">Màn hình chính (launcher)</div>
+   <div class="ov" id="ov" hidden><div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="say" id="say"></div><div class="st" id="st"></div></div>
+  </div>
+  <div class="ctrl">
+   <label for="cmd" class="sub" style="margin:0;align-self:center">Câu sẽ nói:</label>
+   <select id="cmd">
+    <option value="yt">Mở nhạc Sơn Tùng trên YouTube</option>
+    <option value="nav">Dẫn đường đến sân bay Nội Bài</option>
+    <option value="vol">Tăng âm lượng</option>
+    <option value="miss">(nói không rõ)</option>
+   </select>
+  </div>
+  <div class="ctrl">
+   <button class="mic" id="bMic">🎤 Bấm nút voice</button>
+   <button id="bHome">Bấm Home</button>
+   <button id="bBack">Bấm Back</button>
+  </div>
+ </div>
+ <div class="side">
+  <div class="box"><h2>TRẠNG THÁI (chỉ 1 phiên duy nhất)</h2>
+   <div class="fsm"><span data-s="idle">Rảnh</span><span data-s="listen">Đang nghe</span><span data-s="proc">Xử lý</span><span data-s="done">Xong / Lỗi</span></div></div>
+  <div class="box"><h2>NHẬT KÝ</h2><pre id="log"></pre></div>
+ </div>
+</div>
+<div class="box"><h2>SO SÁNH V1 VÀ V2</h2><div class="tw"><table>
+<tr><th>Tình huống</th><th>V1 (cũ)</th><th>V2 (mới)</th></tr>
+<tr><td>Bấm voice khi đang nghe</td><td class="no">Tắt voice (bấm lần 2)</td><td class="ok">Bỏ qua, tiếp tục nghe</td></tr>
+<tr><td>Bấm voice khi đang báo lỗi</td><td class="no">Tắt</td><td class="ok">Nghe lại từ đầu</td></tr>
+<tr><td>Bấm Home khi có voice</td><td class="no">Lúc tắt, lúc mở lại voice</td><td class="ok">Đóng ngay, nhả micro</td></tr>
+<tr><td>Nói xong</td><td>Tự nhận biết</td><td class="ok">Tự nhận biết → làm → tự đóng</td></tr>
+<tr><td>Bấm dồn nhiều lần</td><td class="no">Mở/tắt loạn</td><td class="ok">Chống dồn 0,8 giây</td></tr>
+<tr><td>Miss 1-2 từ đầu</td><td class="no">Bấm → nói ngay → mất từ đầu (micro chưa sẵn sàng)</td><td class="ok">Âm "típ" báo sẵn sàng → nghe thấy → mới nói</td></tr>
+</table></div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const C={yt:["Mở nhạc Sơn Tùng trên YouTube","Đang mở YouTube: Sơn Tùng","YouTube — kết quả “Sơn Tùng”"],
+nav:["Dẫn đường đến sân bay Nội Bài","Đang dẫn đường","Google Maps — đến Sân bay Nội Bài"],
+vol:["Tăng âm lượng","Đã tăng âm lượng",null],miss:["…","Tôi chưa nghe rõ, bạn nói lại giúp tôi nhé.",null]};
+let s="idle",last=0,timers=[];
+function log(t){const d=new Date().toLocaleTimeString("vi-VN");$("log").innerHTML=`<b>${d}</b> ${t}\n`+$("log").innerHTML}
+function set(n,say,st){s=n;document.querySelectorAll(".fsm span").forEach(e=>e.classList.toggle("cur",e.dataset.s===n));
+ $("ov").hidden=n==="idle";$("ov").classList.toggle("on",n==="listen");if(say!==undefined)$("say").textContent=say;if(st!==undefined)$("st").textContent=st}
+function clear(){timers.forEach(clearTimeout);timers=[]}
+function T(f,ms){timers.push(setTimeout(f,ms))}
+function close(why){clear();set("idle","","");log(why)}
+function start(){const k=$("cmd").value,c=C[k];set("listen","","Đang kết nối...");log("Mở voice, đang khởi động micro");
+ T(()=>{if(s!=="listen")return;set("listen","","Đang nghe… (típ)");log("Phát âm típ → sẵn sàng nghe");
+ let i=0;const words=c[0].split(" ");const tick=()=>{if(s!=="listen")return;$("say").textContent=words.slice(0,++i).join(" ");if(i<words.length)T(tick,220);else T(()=>{log("Tự nhận biết nói xong");set("proc",undefined,"Đang xử lý");
+  T(()=>{if(k==="miss"){set("done",c[1],"Lỗi — tự đóng sau 3 giây");log("Không hiểu → báo lỗi");T(()=>close("Tự đóng"),3000)}
+  else{set("done",c[1],"Xong");log("Thực hiện: "+c[1]);T(()=>{close("Tự đóng");if(c[2])$("app").textContent=c[2]},900)}},700)},500)};T(tick,400)}
+$("bMic").onclick=()=>{const n=Date.now();if(n-last<800){log("Bấm dồn → bỏ qua");return}last=n;
+ if(s==="idle")return start();if(s==="done"){clear();log("Bấm khi đang báo lỗi → nghe lại");return start()}log("Đang nghe/xử lý → bỏ qua, KHÔNG tắt")};
+$("bHome").onclick=()=>{if(s!=="idle")close("Home → đóng voice ngay, nhả micro");$("app").textContent="Màn hình chính (launcher)"};
+$("bBack").onclick=()=>{if(s!=="idle")close("Back → đóng voice")};
+set("idle");log("Sẵn sàng");
+</script>

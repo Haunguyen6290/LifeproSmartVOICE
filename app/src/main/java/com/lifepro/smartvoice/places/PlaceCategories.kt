@@ -42,9 +42,11 @@ object PlaceCategories {
         PlaceCategory("carwash", "rửa xe", listOf("rua xe", "tiem rua xe", "cho rua xe")),
         PlaceCategory("restroom", "nhà vệ sinh", listOf("nha ve sinh", "toilet", "wc", "cho di ve sinh")),
         PlaceCategory("reststop", "trạm dừng nghỉ", listOf("tram dung nghi", "diem dung nghi", "tram nghi", "cho nghi chan")),
-        PlaceCategory("market", "chợ", listOf("sieu thi", "cua hang tien loi", "bach hoa"), keywordsAccented = listOf("chợ")),
+        // V2.6.5: tách "siêu thị" khỏi "chợ" (trước đây "tìm siêu thị" ra kết quả chợ)
+        PlaceCategory("market", "chợ", emptyList(), keywordsAccented = listOf("chợ")),
+        PlaceCategory("supermarket", "siêu thị", listOf("sieu thi", "bach hoa", "bach hoa xanh", "trung tam thuong mai", "aeon", "lotte mart", "go mart", "coopmart", "co op mart")),
         PlaceCategory("police", "công an", listOf("cong an", "don cong an", "canh sat", "tru so cong an")),
-        PlaceCategory("gas", "cửa hàng tiện lợi", listOf("tien loi", "circle k", "vinmart", "winmart")),
+        PlaceCategory("gas", "cửa hàng tiện lợi", listOf("tien loi", "cua hang tien loi", "circle k", "vinmart", "winmart", "family mart", "familymart", "ministop", "gs25", "7 eleven")),
     )
 
     /** Danh mục đang dùng — seed cứng hoặc bản đã chỉnh trong Cài đặt (nếu có). */

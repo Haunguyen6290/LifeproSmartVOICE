@@ -2,4 +2,6 @@
 <paths>
     <files-path name="logs" path="." />
     <cache-path name="cache" path="." />
+    <!-- V2.6.12: OTA tải APK về getExternalFilesDir(Download) -->
+    <external-files-path name="downloads" path="Download/" />
 </paths>

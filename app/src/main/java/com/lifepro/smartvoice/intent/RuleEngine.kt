@@ -28,20 +28,58 @@ class RuleEngine {
         "gi", "the nao", "kieu gi", "duong nao", "may gio"
     )
 
+    // V2.6.5: chữ đi sau "đi/đến/tới" nhưng KHÔNG phải nơi chốn ("đi ngủ", "đến giờ", "tới bài tiếp theo"...)
+    private val notADestinationExact = setOf(
+        "ngu", "choi", "an", "uong", "gio", "lam", "hoc", "tam", "nhau", "dao", "bo", "thang", "tiep", "luon",
+        "ngay", "thoi", "nao", "cai dat", "man hinh chinh", "man hinh", "trang chu", "nhac", "video", "youtube",
+        "an com", "an trua", "an toi", "an sang", "ngu thoi", "choi thoi", "lam viec", "nghi", "nghi ngoi"
+    )
+    private val notADestinationPrefix = listOf("bai ", "kenh ", "phan tiep", "tap ", "cai dat", "man hinh chinh")
+
     private fun isRealDestination(raw: String): Boolean {
         val d = deaccent(raw).lowercase().trim()
         if (d.length < 2) return false
         if (d in notADestination) return false
+        if (d in notADestinationExact) return false
+        if (notADestinationPrefix.any { d.startsWith(it) }) return false
+        if (d.contains("tiep theo")) return false
         return true
     }
 
+    // V2.6.5: STT hay nghe nhầm "YouTube" -> "du túp", "diu túp", "giu túp", "you tub"... Đưa hết về "youtube".
+    private val YT_MISHEARD = Regex("""\b(?:you|yu|iu|diu|du|giu|ziu|dziu)\s*(?:tube|tub|tup|tuyp|tiup|tiub|túp|típ)(?:\s*bo)?\b""", RegexOption.IGNORE_CASE)
+
+    private fun normalizeYoutube(s: String): String {
+        // So khớp trên bản không dấu để bắt cả "du túp" lẫn "du tup", rồi cắt đúng vị trí trên câu gốc
+        val d = deaccent(s)
+        if (d.length != s.length) return s
+        val matches = YT_MISHEARD.findAll(d).toList()
+        if (matches.isEmpty()) return s
+        val sb = StringBuilder(s)
+        for (m in matches.asReversed()) sb.replace(m.range.first, m.range.last + 1, "youtube")
+        return sb.toString()
+    }
+
     fun parse(raw: String): VoiceIntent? {
-        val collapsed = raw.trim().replace(WS_REGEX, " ")
+        // V2.6.5: bỏ lời lịch sự "cho tôi/giúp tôi/hãy" trước động từ nghe/xem/mở... (xét trên câu CÓ dấu).
+        // Nếu không, bản không dấu "cho toi nghe X" bị regex dẫn đường hiểu thành "chở tới nghe X".
+        val collapsed = normalizeYoutube(raw.trim().replace(WS_REGEX, " "))
+            .replace(Regex("""^(?:(?:cho tôi|giúp tôi|hãy)\s+)+(?=(?:nghe|xem|mở|bật|phát|tìm)\s)""", RegexOption.IGNORE_CASE), "")
         if (collapsed.isEmpty()) return null
         fun rx(p: String) = Regex(p, RegexOption.IGNORE_CASE)
         val t = collapsed
         val tn = deaccent(collapsed)
         val key = tn.lowercase().trim()
+
+        // V2.6.5: "tới/sang/chuyển/phát bài tiếp theo", "quay lại bài trước" là lệnh nhạc — xét TRƯỚC YouTube
+        // (nếu không "phát bài tiếp theo" bị tìm YouTube) và trước dẫn đường ("tới bài tiếp theo" bị mở Maps)
+        if (rx("""^(?:toi|sang|qua|chuyen|chuyen sang|cho|mo|bat|phat|nghe)\s+(?:bai\s+)?(?:tiep theo|tiep|sau)\s*$""").matches(key)) return VoiceIntent.NextMedia
+        if (rx("""^(?:ve|quay ve|quay lai|lui ve|tro ve|chuyen ve|mo|bat|phat|nghe)\s+(?:lai\s+)?bai\s+(?:truoc|truoc do|cu)\s*$""").matches(key)) return VoiceIntent.PreviousMedia
+
+        // V2.6.8: mở app (GOFA/Netflix/VTV Go/FPT Play/Zing/Spotify...) phải xét TRƯỚC YouTube
+        // để "mở gâu pha / nét phlích / vê tê vê gô" không bị rơi vào YouTube fallback hay wifi
+        rx("""^(?:mở|bật|vào)\s+(.+)\s*$""").find(t)?.let { val name = it.groupValues[1].trim(); val appId = AppRegistry.resolveOpenAppId(name); if (appId != null) { if (appId == "settings") return VoiceIntent.OpenSettings; return VoiceIntent.OpenApp(appId) } }
+        rx("""^(?:mo|bat|vao)\s+(.+)\s*$""").find(tn)?.let { val name = it.groupValues[1].trim(); val appId = AppRegistry.resolveOpenAppIdAscii(name); if (appId != null) { if (appId == "settings") return VoiceIntent.OpenSettings; return VoiceIntent.OpenApp(appId) } }
 
         // ========== SEARCH YOUTUBE ==========
         rx("""^(?:mở|bật|phát|nghe|tìm)\s+(?:nhạc|bài hát|bài|video)?\s*(.+?)\s+(?:trên|bằng|với|qua)\s+youtube\s*$""")
@@ -92,10 +130,10 @@ class RuleEngine {
         parseVolume(key)?.let { return it }
         parseBrightness(key, t)?.let { return it }
         parsePlaceSearch(tn, t)?.let { return it }
+        parsePlaceNoVerb(tn, t)?.let { return it }
         parseNavigate(tn, t)?.let { return it }
 
-        rx("""^(?:mở|bật|vào)\s+(.+)\s*$""").find(t)?.let { val name = it.groupValues[1].trim(); val appId = AppRegistry.resolveOpenAppId(name); if (appId != null) { if (appId == "settings") return VoiceIntent.OpenSettings; return VoiceIntent.OpenApp(appId) } }
-        rx("""^(?:mo|bat|vao)\s+(.+)\s*$""").find(tn)?.let { val name = it.groupValues[1].trim(); val appId = AppRegistry.resolveOpenAppIdAscii(name); if (appId != null) { if (appId == "settings") return VoiceIntent.OpenSettings; return VoiceIntent.OpenApp(appId) } }
+        parseNavigate(tn, t)?.let { return it }
 
         if (rx("""^(?:mo|bat|vao)?\s*(?:cai dat\s+)?wifi\s*$""").matches(key) || rx("""^tat\s+wifi\s*$""").matches(key)) return VoiceIntent.OpenWifiSettings
         if (rx("""^(?:mo|bat|vao)?\s*(?:cai dat\s+)?bluetooth\s*$""").matches(key) || rx("""^cai dat\s+bluetooth\s*$""").matches(key)) return VoiceIntent.OpenBluetoothSettings
@@ -120,7 +158,48 @@ class RuleEngine {
             }
         }
 
+        parseYoutubeFallback(tn, t)?.let { return it }
+
         return null
+    }
+
+    // ========== V2.6.5: YOUTUBE DỰ PHÒNG (nhóm 2) ==========
+    // Chạy CUỐI CÙNG, sau khi mọi lệnh app/cài đặt/dẫn đường/media đều không khớp.
+    // Bắt các câu không nói "nhạc/bài" hay "YouTube": "Mở Sơn Tùng", "Nghe Đen Vâu", "Xem video hài", "Tìm bài Lạc Trôi"...
+    // Chặn các danh từ thiết bị/app để "bật đèn", "mở zalo", "xem giờ" không bị nhảy vào YouTube.
+    private val ytFallbackBlockExact = setOf(
+        "den", "quat", "cua", "cop", "ghe", "kinh", "may lanh", "dieu hoa", "radio", "fm", "am", "gio", "lich",
+        "thoi tiet", "tin nhan", "danh ba", "camera", "cam", "dinh vi", "gps", "nhac", "video", "bai", "bai hat",
+        "phim", "duong", "ban do", "map", "maps", "zalo", "tiktok", "facebook", "messenger", "grab", "be", "xanh sm",
+        "nhac cu", "dien thoai", "may", "app", "ung dung"
+    )
+    private val ytFallbackBlockPrefix = listOf(
+        // "den " chung chung sẽ chặn nhầm "Đen Vâu" -> chỉ chặn các cụm đèn cụ thể
+        "den xe", "den pha", "den nen", "den trong", "den ngoai", "den tran", "den cos", "den coi", "den hau",
+        "den suong mu", "den cabin", "den ban do", "quat ", "cua ", "cop ", "ghe ", "kinh ", "may lanh", "dieu hoa", "wifi", "wi fi", "bluetooth",
+        "blue tooth", "cai dat", "am luong", "do sang", "man hinh", "dinh vi", "camera", "che do", "goi ", "nhan tin",
+        "duong ", "ban do", "thoi tiet", "radio", "zalo", "tiktok", "facebook", "messenger", "dien thoai", "nong ", "lanh "
+    )
+
+    private fun parseYoutubeFallback(tn: String, t: String): VoiceIntent? {
+        val m = Regex("""^(?:cho tôi\s+|cho toi\s+|giúp tôi\s+|giup toi\s+|hãy\s+|hay\s+)?(mở|mo|bật|bat|phát|phat|nghe|xem|tìm|tim|kiếm|kiem)\s+(.+)$""", RegexOption.IGNORE_CASE).find(t)
+            ?: return null
+        val verb = deaccent(m.groupValues[1]).lowercase()
+        var q = m.groupValues[2].trim()
+        val hadMediaWord = Regex("^(nhạc|nhac|bài hát|bai hat|bài|bai|video|clip|phim)\\s+", RegexOption.IGNORE_CASE).containsMatchIn(q)
+        // "Xem video hài" -> "hài"; nhưng giữ "nhạc vàng/bolero..."
+        q = youtubeStripMusicSmart(q).trim()
+        val qd = deaccent(q).lowercase().trim()
+        if (qd.length < 2) return null
+        // "Mở nhạc" / "Nghe nhạc" / "Xem video" không kèm tên -> mở app YouTube ("phát nhạc" đã là lệnh tiếp tục phát ở trên)
+        if (qd in setOf("nhac", "video", "clip", "bai hat") && verb in setOf("mo", "bat", "nghe", "xem")) return VoiceIntent.OpenApp("youtube")
+        if (!hadMediaWord) {
+            if (qd in ytFallbackBlockExact) return null
+            if (ytFallbackBlockPrefix.any { qd.startsWith(it) }) return null
+            // "tìm"/"kiếm" + tên trơn dễ là tìm địa điểm/Google -> để AI quyết; chỉ nhận khi đã nói "bài/nhạc/video"
+            if (verb == "tim" || verb == "kiem") return null
+        }
+        return VoiceIntent.SearchYoutube(q, verb != "tim" && verb != "kiem")
     }
 
     private fun stripMusicPrefix(q: String): String {
@@ -173,23 +252,20 @@ class RuleEngine {
         val m = ytRegex.find(tn) ?: return null
         val before = original(t, tn, IntRange(0, m.range.first - 1)).trim()
         val after = original(t, tn, IntRange(m.range.last + 1, tn.length - 1)).trim()
-        var keyword = when {
-            before.isEmpty() && after.isEmpty() -> ""
-            before.isEmpty() -> after
-            after.isEmpty() -> before
-            else -> {
-                val cleanBefore = before.replace(Regex("^(mở|mo|bật|bat|phát|phat|nghe|tìm|tim|xem|cho tôi|cho toi|hãy|hay)\\s+", RegexOption.IGNORE_CASE), "").trim()
-                val cleanAfter = after.replace(Regex("^(trên|tren|bằng|bang|với|voi|qua)\\s+", RegexOption.IGNORE_CASE), "").trim()
-                when {
-                    cleanBefore.isEmpty() -> cleanAfter
-                    cleanAfter.isEmpty() -> cleanBefore
-                    else -> "$cleanBefore $cleanAfter"
-                }
-            }
-        }.trim()
-        keyword = keyword.replace(Regex("""\s+(trên|tren|bằng|bang|với|voi|qua)\s*$""", RegexOption.IGNORE_CASE), "").trim()
-        keyword = keyword.replace(Regex("^(mở|mo|bật|bat|phát|phat|nghe|tìm|tim|xem)\\s+", RegexOption.IGNORE_CASE), "").trim()
-        val verbOnly = Regex("^(mở|mo|bật|bat|phát|phat|nghe|tìm|tim|xem|cho tôi|cho toi)$", RegexOption.IGNORE_CASE)
+        // V2.6.5: bóc lặp lại các tiền tố "cho tôi / giúp tôi / hãy / vào / xem / mở..." (trước đây chỉ bóc 1 lần nên
+        // "cho tôi xem X" còn sót "cho tôi xem", và "vào youtube" bị hiểu là tìm chữ "vào")
+        val leadRx = Regex("^(cho tôi|cho toi|giúp tôi|giup toi|hãy|hay|mở|mo|bật|bat|phát|phat|nghe|tìm|tim|xem|vào|vao|lên|len|kiếm|kiem)\\s+", RegexOption.IGNORE_CASE)
+        val tailRx = Regex("""\s+(trên|tren|bằng|bang|với|voi|qua|vào|vao|lên|len)\s*$""", RegexOption.IGNORE_CASE)
+        fun stripLead(s: String): String {
+            var r = "$s "
+            while (true) { val n = r.replace(leadRx, ""); if (n == r) break; r = n }
+            return r.trim()
+        }
+        val cleanBefore = stripLead(before).replace(tailRx, "").trim()
+        val cleanAfter = stripLead(after.replace(Regex("^(trên|tren|bằng|bang|với|voi|qua)\\s+", RegexOption.IGNORE_CASE), "")).trim()
+        var keyword = listOf(cleanBefore, cleanAfter).filter { it.isNotEmpty() }.joinToString(" ").trim()
+        keyword = keyword.replace(tailRx, "").trim()
+        val verbOnly = Regex("^(mở|mo|bật|bat|phát|phat|nghe|tìm|tim|xem|vào|vao|lên|len|cho tôi|cho toi)$", RegexOption.IGNORE_CASE)
         if (keyword.isEmpty() || keyword.length < 2 || verbOnly.matches(keyword)) return VoiceIntent.OpenApp("youtube")
         keyword = youtubeStripMusicSmart(keyword)
         if (keyword.isEmpty() || keyword.length < 2 || verbOnly.matches(keyword)) return VoiceIntent.OpenApp("youtube")
@@ -277,6 +353,17 @@ class RuleEngine {
                 }
             }
 
+        // V2.6.5: "cho tôi biết đường đến X" phải xét TRƯỚC nhóm "chở/cho tới", nếu không bản không dấu
+        // "cho toi biet duong..." bị hiểu là "chở tới" + điểm đến "biết đường đến X"
+        rxN("""^cho\s+(?:tôi\s+)?biết\s+đường\s+(?:đến|tới|ra|về)\s+(.+?)$appSuffix\s*$""").find(t)?.let {
+            val dest = it.groupValues[1].trim(); val appRaw = it.groupValues.getOrNull(2)?.trim()?.ifEmpty { null }
+            if (isRealDestination(dest)) { val (bare, appId) = resolveAppWithTrailing(dest, appRaw); return VoiceIntent.Navigate(bare, appId) }
+        }
+        rxN("""^cho\s+(?:toi\s+)?biet\s+duong\s+(?:den|toi|ra|ve)\s+(.+?)$appSuffixAscii\s*$""").find(tn)?.let {
+            val dest = original(t, tn, it.groups[1]!!.range); val appRaw = it.groupValues.getOrNull(2)?.trim()?.ifEmpty { null }
+            if (isRealDestination(dest)) { val (bare, appId) = resolveAppWithTrailing(dest, appRaw); return VoiceIntent.Navigate(bare, appId) }
+        }
+
         val navVerbsPreview = """(?:chỉ đường|tìm đường)"""
         val navVerbsPreviewAscii = """(?:chi duong|tim duong)"""
         val navVerbsAuto = """(?:dẫn đường|điều hướng|đường|đưa tôi|chở tôi|dắt tôi|đưa|chở|dắt)"""
@@ -309,15 +396,6 @@ class RuleEngine {
                 val appRaw = it.groupValues.getOrNull(2)?.trim()?.ifEmpty { null }
                 if (isRealDestination(dest)) { val (bare, appId) = resolveAppWithTrailing(dest, appRaw); return VoiceIntent.Navigate(bare, appId) }
             }
-
-        rxN("""^cho\s+(?:tôi\s+)?biết\s+đường\s+(?:đến|tới|ra)\s+(.+?)$appSuffix\s*$""").find(t)?.let {
-            val dest = it.groupValues[1].trim(); val appRaw = it.groupValues.getOrNull(2)?.trim()?.ifEmpty { null }
-            if (isRealDestination(dest)) { val (bare, appId) = resolveAppWithTrailing(dest, appRaw); return VoiceIntent.Navigate(bare, appId) }
-        }
-        rxN("""^cho\s+(?:toi\s+)?biet\s+duong\s+(?:den|toi|ra)\s+(.+?)$appSuffixAscii\s*$""").find(tn)?.let {
-            val dest = original(t, tn, it.groups[1]!!.range); val appRaw = it.groupValues.getOrNull(2)?.trim()?.ifEmpty { null }
-            if (isRealDestination(dest)) { val (bare, appId) = resolveAppWithTrailing(dest, appRaw); return VoiceIntent.Navigate(bare, appId) }
-        }
 
         rxN("""^làm\s+(?:sao|thế nào(?:\s+để)?)\s+(?:đến|tới)\s+(.+?)$appSuffix\s*$""").find(t)?.let {
             val dest = it.groupValues[1].trim(); val appRaw = it.groupValues.getOrNull(2)?.trim()?.ifEmpty { null }
@@ -358,12 +436,13 @@ class RuleEngine {
             if (isRealDestination(dest)) { val (bare, appId) = resolveAppWithTrailing(dest, appRaw); return VoiceIntent.Navigate(bare, appId) }
         }
 
-        rxN("""^(?:đi\s+)?(?:đến|tới)\s+(.+?)$appSuffix\s*$""")
+        // V2.6.5: thêm "về" -> "về nhà", "đi về công ty"
+        rxN("""^(?:đi\s+)?(?:đến|tới|về)\s+(.+?)$appSuffix\s*$""")
             .find(t)?.let {
                 val dest = it.groupValues[1].trim(); val appRaw = it.groupValues.getOrNull(2)?.trim()?.ifEmpty { null }
                 if (isRealDestination(dest) && dest.length >= 3 && !dest.equals("cài đặt", true)) { val (bare, appId) = resolveAppWithTrailing(dest, appRaw); return VoiceIntent.Navigate(bare, appId) }
             }
-        rxN("""^(?:di\s+)?(?:den|toi)\s+(.+?)$appSuffixAscii\s*$""")
+        rxN("""^(?:di\s+)?(?:den|toi|ve)\s+(.+?)$appSuffixAscii\s*$""")
             .find(tn)?.let {
                 val dest = original(t, tn, it.groups[1]!!.range); val appRaw = it.groupValues.getOrNull(2)?.trim()?.ifEmpty { null }
                 if (isRealDestination(dest) && dest.length >= 3 && !deaccent(dest).equals("cai dat", true)) { val (bare, appId) = resolveAppWithTrailing(dest, appRaw); return VoiceIntent.Navigate(bare, appId) }
@@ -395,6 +474,27 @@ class RuleEngine {
         val location = rxN("""(?:^|\s)(?:ở|tại)\s+(.+?)\s*$""").find(t)?.groupValues?.getOrNull(1)?.trim()
             ?: rxN("""(?:^|\s)(?:o|tai)\s+(.+?)\s*$""").find(tn)?.let { original(t, tn, it.groups[1]!!.range) }
         return VoiceIntent.SearchPlace(category.query, location?.takeIf { it.isNotEmpty() })
+    }
+
+    // V2.6.5: tìm địa điểm KHÔNG có chữ "tìm": "cây xăng gần nhất", "đổ xăng", "gần đây có ATM không".
+    // Chỉ nhận khi bỏ cụm loại địa điểm đi, phần còn lại TOÀN là từ đệm — tránh bắt nhầm câu dài khác.
+    private val placeFillerWords = setOf(
+        "gan", "nhat", "day", "do", "dau", "o", "co", "khong", "nao", "cho", "can", "muon", "tim", "kiem",
+        "mot", "cai", "chiec", "toi", "minh", "em", "anh", "di", "den", "toi", "nay", "quanh", "xung", "khu",
+        "vuc", "bay", "gio", "ngay", "luon", "giup", "hay", "di", "ve", "phia", "truoc", "tren", "duong",
+        "do", "doi", "sac", "nhanh", "xe", "oto", "o to"
+    )
+
+    private fun parsePlaceNoVerb(tn: String, t: String): VoiceIntent? {
+        val low = deaccent(t).lowercase().trim()
+        val cat = PlaceCategories.match(low, t) ?: return null
+        // Bỏ từ khóa dài nhất khớp được, rồi kiểm phần dư
+        val kw = (cat.keywords + cat.keywordsAccented.map { deaccent(it).lowercase() })
+            .filter { " $low ".contains(" $it ") }.maxByOrNull { it.length } ?: return null
+        val rest = " $low ".replace(" $kw ", " ").trim()
+        val leftover = rest.split(Regex("\\s+")).filter { it.isNotEmpty() && it !in placeFillerWords }
+        if (leftover.isNotEmpty()) return null
+        return VoiceIntent.SearchPlace(cat.query, null)
     }
 
     private val volumeUpPhrases = setOf(

@@ -81,8 +81,14 @@ class VoicePipeline(
             when (result) {
                 is com.lifepro.smartvoice.action.ActionResult.Success -> {
                     logger.log(text, engineLabel, intent::class.simpleName ?: "INTENT", intent.toString(), "SUCCESS", latencyMs = latency)
-                    onState(VoiceSessionUiState.Success)
-                    onFinished(500)
+                    if (intent is VoiceIntent.Navigate) {
+                        // V2.6.7: giữ card hiện thêm ~2s để NavigationManager kịp gửi lại lệnh khi Maps đang chìm.
+                        // Card phải còn hiển thị thì Android 15 mới cho mở Activity; NavigationManager tự gỡ sớm nếu không cần.
+                        onFinished(2000)
+                    } else {
+                        onState(VoiceSessionUiState.Success)
+                        onFinished(500)
+                    }
                 }
                 is com.lifepro.smartvoice.action.ActionResult.Failure -> {
                     val msg = mapActionFailure(result.reason)

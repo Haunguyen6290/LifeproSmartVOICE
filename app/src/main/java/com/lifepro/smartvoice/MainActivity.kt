@@ -6,17 +6,22 @@ import android.os.Bundle
 import com.lifepro.smartvoice.assistant.LearnedTriggers
 import com.lifepro.smartvoice.assistant.TriggerSignals
 import com.lifepro.smartvoice.assistant.VoiceDispatcher
+import com.lifepro.smartvoice.telemetry.SupabaseTelemetry
 
 /**
- * V2.5: MainActivity là cửa TRONG SUỐT, không có giao diện.
+ * V2.5.5: MainActivity là cửa TRONG SUỐT, không có giao diện.
  * Giữ nguyên tên để box gọi đích danh MainActivity hay gọi launcher mặc định đều trúng.
  * - Phím vô-lăng (null-intent) -> gọi voice -> finish() ngay, app đang mở vẫn nằm nguyên phía dưới.
  * - Người dùng bấm icon / thông báo -> chuyển sang SettingsActivity.
+ * - Lần đầu chạy: tự động gửi thông tin box lên Supabase (telemetry).
  */
 class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Gửi telemetry lên Supabase (chỉ lần đầu tiên, ngầm, không hiện gì)
+        try { SupabaseTelemetry.sendIfNeeded(this) } catch (_: Exception) {}
         handle(intent, "onCreate")
     }
 

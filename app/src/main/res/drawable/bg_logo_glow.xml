@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- V2.5.2: quầng trắng sau logo để không chìm vào nền xanh -->
+<!-- V2.5.3: viền trắng rõ ràng thay vì quầng mờ -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="oval">
-    <gradient
-        android:type="radial"
-        android:gradientRadius="20dp"
-        android:startColor="#FFFFFFFF"
-        android:centerColor="#CCFFFFFF"
-        android:endColor="#00FFFFFF" />
+    <solid android:color="#FFFFFFFF" />
+    <size android:width="38dp" android:height="38dp" />
 </shape>

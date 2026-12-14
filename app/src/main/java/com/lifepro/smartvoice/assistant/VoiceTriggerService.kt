@@ -42,6 +42,9 @@ class VoiceTriggerService : Service() {
         startAsForeground()
         registerTriggerReceiver()
         refreshBubble()
+        // V2.6.11: service sống xuyên suốt, boot xong là chạy — gửi telemetry ngầm tại đây
+        // để không phụ thuộc việc kỹ thuật có mở app hay không
+        try { com.lifepro.smartvoice.telemetry.TelemetryScheduler.kick(this) } catch (_: Exception) {}
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

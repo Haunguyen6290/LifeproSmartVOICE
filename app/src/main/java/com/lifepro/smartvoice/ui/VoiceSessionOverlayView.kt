@@ -63,8 +63,6 @@ class VoiceSessionOverlayView @JvmOverloads constructor(
             is VoiceSessionUiState.Listening -> {
                 // Hiển thị statusHint nếu có (vd: "Đang kết nối..."), không thì "Tôi nghe"
                 tvStatus.text = if (state.statusHint.isNotEmpty()) state.statusHint else context.getString(R.string.voice_listening)
-                // Đổi màu chữ status sang xanh đậm khi đang nghe
-                tvStatus.setTextColor(0xFF1B5E20.toInt())
                 if (state.partialText.isNotEmpty()) {
                     tvPartial.text = "\"${state.partialText}\""
                     tvPartial.visibility = VISIBLE

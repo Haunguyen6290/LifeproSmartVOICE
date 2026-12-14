@@ -1,0 +1,137 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Viền chữ Voice Card</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;1,400&display=swap">
+<style>
+:root{--bg:#F2F4F7;--ink:#1F2A44;--muted:#5F6B7A;--line:#D8DDE5;--panel:#FFFFFF;--navy:#1F2A44;--pick:#2E7D32;
+  --m-base:#F1EFE9;--m-park:#CFE8C6;--m-water:#A9D4E6;--m-road:#FFFFFF;--m-case:#D9D4C8;--m-major:#FBE3A0;--m-label:#5B6170}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#11151D;--ink:#E5E9F0;--muted:#9AA4B2;--line:#2A3242;--panel:#182030;--pick:#66BB6A}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#11151D;--ink:#E5E9F0;--muted:#9AA4B2;--line:#2A3242;--panel:#182030;--pick:#66BB6A}
+.mapdark{--m-base:#1D2430;--m-park:#22392B;--m-water:#1A3A52;--m-road:#3A4350;--m-case:#29303B;--m-major:#5B5237;--m-label:#A7B0BD}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;padding-inline:16px;padding-block:28px 56px}
+.wrap{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1{margin:0;font-size:24px;text-wrap:balance}
+.lead{margin:0;color:var(--muted);max-width:65ch}
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg span{padding:0 4px 0 12px;align-self:center;color:var(--muted);font-size:13px}
+.seg button{border:0;background:var(--panel);color:var(--ink);font:inherit;font-size:14px;padding:8px 14px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tile h3{margin:0;background:#1F2A44;color:#fff;padding:10px 14px;font-size:15px;font-weight:700;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tile h3 em{font-style:normal;font-weight:500;font-size:13px;background:#2E7D32;border-radius:999px;padding:1px 10px}
+.tile p{margin:0;padding:10px 14px;color:var(--muted);font-size:14px}
+.screen{position:relative;height:300px;overflow:hidden}
+.screen svg.map{position:absolute;inset:0;width:100%;height:100%}
+/* Voice card — bám layout view_voice_overlay.xml */
+.vc{position:absolute;left:32px;right:32px;bottom:20px;max-width:700px;margin:0 auto;border-radius:24px;padding:22px 20px;
+  display:flex;flex-direction:column;align-items:center;text-align:center;
+  background:linear-gradient(to top,rgba(10,90,50,.90),rgba(20,140,80,.55) 50%,rgba(20,140,80,0))}
+.brandrow{display:flex;align-items:center;gap:10px}
+.brand{position:relative;font-weight:700;font-size:20px;color:#1B5E20;white-space:nowrap}
+.brand .f{position:relative}
+.brand .s{position:absolute;inset:0;color:#fff;-webkit-text-stroke:calc(var(--w) * 2) #fff}
+.brand.old{text-shadow:0 0 8px #fff}
+.tag{margin-top:4px;color:#fff;font-size:12px;font-weight:700;letter-spacing:.14em;opacity:.95}
+.microw{margin-top:18px;display:flex;align-items:center;gap:12px}
+.wave{display:flex;align-items:center;gap:4px;width:64px;height:32px;justify-content:center}
+.wave i{display:block;width:5px;border-radius:3px;background:#fff;opacity:.9}
+.status{margin-top:14px;font-size:16px;font-weight:700}
+.partial{margin-top:8px;color:#fff;font-size:17px;font-style:italic;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+.heard{margin-top:8px;font-size:14px}
+.oldtxt .status{color:#1B5E20}.oldtxt .heard{color:#424242}
+.newtxt .status,.newtxt .heard{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+.note h2{margin:0 0 6px;font-size:17px}
+.note ul{margin:0;padding-left:20px}
+</style>
+
+<div class="wrap">
+  <h1>Viền chữ logo trên Voice Card</h1>
+  <p class="lead">Mô phỏng voice card trên màn hình box, mỗi khung là một mức viền trắng quanh chữ "Lifepro SmartVOICE". Ruột chữ vẫn giữ xanh <b>#1B5E20</b>, viền trắng đặc, không còn quầng mờ. Các chữ trạng thái chuyển sang trắng. Kích thước vẽ theo tỉ lệ 1dp ≈ 1px, giống màn box thường.</p>
+
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Nền bản đồ"><span>Nền</span>
+      <button data-map="light" aria-pressed="true">Bản đồ sáng</button>
+      <button data-map="dark" aria-pressed="false">Bản đồ tối</button>
+    </div>
+    <div class="seg" role="group" aria-label="Trạng thái"><span>Trạng thái</span>
+      <button data-st="listen" aria-pressed="true">Đang nghe</button>
+      <button data-st="done" aria-pressed="false">Đã hiểu lệnh</button>
+    </div>
+  </div>
+
+  <div id="tiles" class="wrap" style="gap:16px"></div>
+
+  <div class="note">
+    <h2>Sẽ sửa vào app khi duyệt</h2>
+    <ul>
+      <li>Logo: ruột xanh #1B5E20, viền trắng đặc theo mức ông chọn (tính bằng dp để box nào cũng dày như nhau), bỏ quầng mờ.</li>
+      <li>"Nhấn nút Voice và nói" / "Đang nghe…": xanh → trắng, có bóng tối mỏng.</li>
+      <li>"Bạn vừa nói: …": xám → trắng, có bóng tối mỏng.</li>
+      <li>Icon mic, chữ "BẠN NÓI, XE LÀM", nền card: giữ nguyên.</li>
+    </ul>
+  </div>
+</div>
+<style>
+.mb{fill:var(--m-base)}.mp{fill:var(--m-park)}.mw{fill:var(--m-water)}
+.mc{fill:none;stroke:var(--m-case);stroke-linecap:round}.mr{fill:none;stroke:var(--m-road);stroke-linecap:round}
+.mm{fill:none;stroke:var(--m-major);stroke-linecap:round}.ml{fill:var(--m-label);font:500 12px Roboto,sans-serif}
+</style>
+<script>
+const MIC = s => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true">
+  <circle cx="24" cy="24" r="22" fill="#fff" stroke="#1B5E20" stroke-width="1.5"/>
+  <path fill="#2E7D32" d="M24,13c-2.2,0 -4,1.8 -4,4v7c0,2.2 1.8,4 4,4s4,-1.8 4,-4v-7c0,-2.2 -1.8,-4 -4,-4Z"/>
+  <path fill="none" stroke="#2E7D32" stroke-width="1.8" stroke-linecap="round" d="M17,24c0,3.9 3.1,7 7,7s7,-3.1 7,-7"/>
+  <path stroke="#2E7D32" stroke-width="1.8" stroke-linecap="round" d="M24,32v4M21,36h6"/>
+  <circle cx="24" cy="18" r="1.4" fill="#43A047"/></svg>`;
+
+const MAP = `<svg class="map" viewBox="0 0 900 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <rect class="mb" width="900" height="300"/>
+  <path class="mp" d="M40 20h190v120H40z M620 170h230v110H620z"/>
+  <path class="mw" d="M330 60c40-30 110-30 140 10s10 90-40 100-130-10-120-60z"/>
+  <g stroke-width="22"><path class="mc" d="M0 210H900 M560 0V300"/></g>
+  <g stroke-width="16"><path class="mm" d="M0 210H900 M560 0V300"/></g>
+  <g stroke-width="12"><path class="mc" d="M0 90H900 M250 0V300 M720 0V300 M0 0L300 300"/></g>
+  <g stroke-width="8"><path class="mr" d="M0 90H900 M250 0V300 M720 0V300 M0 0L300 300"/></g>
+  <text class="ml" x="360" y="118">Hồ Hoàn Kiếm</text><text class="ml" x="70" y="80">Vườn hoa Lý Thái Tổ</text>
+  <text class="ml" x="590" y="200">Tràng Tiền</text><text class="ml" x="640" y="232">Công viên</text></svg>`;
+
+const WAVE = h => `<div class="wave">${h.map(v=>`<i style="height:${v}px"></i>`).join('')}</div>`;
+
+const TILES = [
+  {t:'Hiện tại (bản đang chạy)', d:'Chữ xanh có quầng trắng mờ, chữ trạng thái còn màu xanh/xám. Trên nền sáng, chữ logo chìm vào bản đồ.', old:true},
+  {t:'Viền 1dp', w:1, d:'Mảnh, gọn. Trên bản đồ sáng thì viền gần như không thấy.'},
+  {t:'Viền 2dp', w:2, pick:true, d:'Tách chữ rõ khỏi nền mà không làm chữ phình. Mình đề xuất mức này.'},
+  {t:'Viền 3dp', w:3, d:'Rất nổi, nhưng viền các chữ bắt đầu dính nhau, nhìn đậm như sticker.'},
+];
+
+let map='light', st='listen';
+function card(o){
+  const brand = o.old
+    ? `<span class="brand old"><span class="f">Lifepro SmartVOICE</span></span>`
+    : `<span class="brand" style="--w:${o.w}px;letter-spacing:${0.02*20+o.w*0.5}px"><span class="s" aria-hidden="true">Lifepro SmartVOICE</span><span class="f">Lifepro SmartVOICE</span></span>`;
+  const body = st==='listen'
+    ? `<div class="status">Đang nghe…</div><div class="partial">"dẫn đường đến Hồ Gươm"</div>`
+    : `<div class="status">Đang mở Google Maps</div><div class="heard">Bạn vừa nói: "dẫn đường đến Hồ Gươm"</div>`;
+  return `<div class="vc ${o.old?'oldtxt':'newtxt'}">
+    <div class="brandrow">${MIC(32)}${brand}</div>
+    <div class="tag">BẠN NÓI, XE LÀM</div>
+    <div class="microw">${WAVE([8,16,24,14,20,10])}${MIC(64)}${WAVE([10,20,14,24,16,8])}</div>
+    ${body}</div>`;
+}
+function render(){
+  document.getElementById('tiles').innerHTML = TILES.map(o=>`
+    <section class="tile"><h3><span>${o.t}</span>${o.pick?'<em>Đề xuất</em>':''}</h3>
+      <div class="screen ${map==='dark'?'mapdark':''}">${MAP}${card(o)}</div>
+      <p>${o.d}</p></section>`).join('');
+}
+document.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{map=b.dataset.map;
+  document.querySelectorAll('[data-map]').forEach(x=>x.setAttribute('aria-pressed',x===b));render();});
+document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{st=b.dataset.st;
+  document.querySelectorAll('[data-st]').forEach(x=>x.setAttribute('aria-pressed',x===b));render();});
+render();
+</script>

@@ -7,15 +7,25 @@ import com.lifepro.smartvoice.apps.AppRegistry
 
 class NavigationManager(private val context: Context) {
 
+    private val appContext: Context = context.applicationContext
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    companion object {
+        // V2.6.5: BỎ RESET_TASK_IF_NEEDED. Cờ này là cờ của launcher: khi task Maps đã tồn tại (widget/chạy ngầm)
+        // Android chỉ kéo task cũ lên và NUỐT intent mới -> Maps mở ra nhưng không nhận điểm đến.
+        private const val MAPS_FLAGS = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        private const val TAG = "SmartVoiceNav"
+    }
+
     fun navigate(destination: String, appId: String?, origin: String? = null, previewOnly: Boolean = false): ActionResult {
         if (destination.isBlank()) return ActionResult.Failure("EMPTY_DESTINATION")
         // Ưu tiên: app nói mồm trong câu ("bằng Vietmap/Gofa") đè mặc định; không nói thì dùng mặc định đã chọn trong Cài đặt.
-        val effectiveAppId = appId ?: try { com.lifepro.smartvoice.settings.SmartVoiceSettings(context).defaultNavAppBlocking() } catch (_: Exception) { null }
+        val effectiveAppId = appId ?: try { com.lifepro.smartvoice.settings.SmartVoiceSettings(appContext).defaultNavAppBlocking() } catch (_: Exception) { null }
         val target = AppRegistry.findNavigationApp(effectiveAppId)
         val encoded = Uri.encode(destination)
         return when (target?.id) {
             "vietmapLive" -> {
-                val pkg = AppRegistry.getInstalledPackage(context.packageManager, "vietmapLive")
+                val pkg = AppRegistry.getInstalledPackage(appContext.packageManager, "vietmapLive")
                 // Vietmap: thu nhieu scheme vi moi ban/package khai khac nhau; uu tien mo dung package
                 // Neu pkg == null thi bao loi de biet cai thieu, khong roi xuong chooser Maps/Waze gay hieu nham
                 if (pkg == null) return ActionResult.Failure("NOT_INSTALLED:Vietmap Live")
@@ -29,14 +39,14 @@ class NavigationManager(private val context: Context) {
                 for (uri in candidates) {
                     try {
                         val i = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); setPackage(pkg) }
-                        context.startActivity(i); return ActionResult.Success
+                        appContext.startActivity(i); return ActionResult.Success
                     } catch (_: Exception) {}
                 }
                 // Cuoi cung thu khong setPackage (de hien chooser neu that su khong bat duoc)
                 return launchUri(candidates.first(), "geo:0,0?q=$encoded")
             }
             "gofa" -> {
-                val pkg = AppRegistry.getInstalledPackage(context.packageManager, "gofa")
+                val pkg = AppRegistry.getInstalledPackage(appContext.packageManager, "gofa")
                 if (pkg == null) return ActionResult.Failure("NOT_INSTALLED:GOFA")
                 val candidates = listOf(
                     "gofa://search?q=$encoded",
@@ -45,44 +55,53 @@ class NavigationManager(private val context: Context) {
                 for (uri in candidates) {
                     try {
                         val i = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); setPackage(pkg) }
-                        context.startActivity(i); return ActionResult.Success
+                        appContext.startActivity(i); return ActionResult.Success
                     } catch (_: Exception) {}
                 }
                 return launchUri(candidates.first(), "geo:0,0?q=$encoded")
             }
             else -> {
-                // Google Maps: dam bao noi len foreground, khong chay ngam sau overlay
-                try { com.lifepro.smartvoice.assistant.VoiceOverlayManager.dismiss() } catch (_: Exception) {}
-                try { com.lifepro.smartvoice.assistant.VoiceVisibility.isShowing = false } catch (_: Exception) {}
-                try { com.lifepro.smartvoice.assistant.VoiceGate.release() } catch (_: Exception) {}
-                val pkg = AppRegistry.getInstalledPackage(context.packageManager, "googleMaps") ?: "com.google.android.apps.maps"
+                // V2.5.3: KHÔNG gỡ overlay trước khi mở Maps. Overlay đang hiện = app còn "được nhìn thấy",
+                // Android 15 mới cho phép mở Activity. Gỡ overlay sau khi Maps đã lên (releaseOverlayLater).
+                val pkg = AppRegistry.getInstalledPackage(appContext.packageManager, "googleMaps") ?: "com.google.android.apps.maps"
                 val candidates = mutableListOf<String>()
                 if (!origin.isNullOrBlank()) {
                     candidates += "https://www.google.com/maps/dir/?api=1&origin=${Uri.encode(origin)}&destination=$encoded&travelmode=driving"
                 } else {
-                    if (previewOnly) candidates += "https://www.google.com/maps/search/?api=1&query=$encoded"
-                    else candidates += "google.navigation:q=$encoded"
+                    if (previewOnly) {
+                        // "Tìm đường": hiện lộ trình xem trước
+                        candidates += "https://www.google.com/maps/dir/?api=1&destination=$encoded&travelmode=driving"
+                    } else {
+                        // "Dẫn đường": vào thẳng chế độ dẫn đường từng chặng (intent chính thức của Google Maps)
+                        candidates += "google.navigation:q=$encoded&mode=d"
+                        candidates += "https://www.google.com/maps/dir/?api=1&destination=$encoded&travelmode=driving&dir_action=navigate"
+                    }
                 }
                 candidates += "geo:0,0?q=$encoded"
+                // V2.6.7: Maps đang chìm dưới app khác thì lần gửi đầu chỉ kéo Maps lên, lệnh bị nuốt.
+                // Ghi lại Maps có đang trên cùng không để quyết định có gửi lần 2 hay không.
+                val wasOnTop = com.lifepro.smartvoice.assistant.ForegroundTracker.isOnTop(pkg)
                 // Thu tung URI voi dung package truoc (khong qua resolveActivity de tranh queries chan)
                 for (uri in candidates) {
                     try {
                         val i = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                            addFlags(MAPS_FLAGS)
                             setPackage(pkg)
                         }
-                        context.startActivity(i); return ActionResult.Success
-                    } catch (_: Exception) {}
+                        startForeground(i); afterMapsLaunch(uri, pkg, pkg, wasOnTop)
+                        return ActionResult.Success
+                    } catch (e: Exception) { navLog("lỗi gửi uri=$uri pkg=$pkg: ${e.message}") }
                 }
                 // Thu khong setPackage
                 for (uri in candidates) {
                     try {
                         val i = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                            addFlags(MAPS_FLAGS)
                         }
-                        context.startActivity(i); return ActionResult.Success
+                        startForeground(i); afterMapsLaunch(uri, null, pkg, wasOnTop); return ActionResult.Success
                     } catch (_: Exception) {}
                 }
+                releaseOverlayLater()
                 return ActionResult.Failure("NAV_FAILED")
             }
         }
@@ -94,6 +113,68 @@ class NavigationManager(private val context: Context) {
         val encoded = Uri.encode(query)
         val uri = if (lat != null && lng != null) "geo:$lat,$lng?q=$encoded" else "geo:0,0?q=$encoded"
         return launchUri(uri, null)
+    }
+
+    // V2.5.3: mở Maps lên màn chính kể cả khi Maps đang chạy trong widget trang chủ.
+    private fun startForeground(i: Intent) {
+        // Ép mở trên màn hình chính (display 0), phòng khi widget chạy Maps trên display ảo riêng.
+        // Nếu box không cho chọn display thì rơi về cách mở cũ.
+        try {
+            val opts = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(android.view.Display.DEFAULT_DISPLAY)
+            appContext.startActivity(i, opts.toBundle())
+        } catch (_: Exception) {
+            appContext.startActivity(i)
+        }
+    }
+
+    private fun navLog(msg: String) {
+        android.util.Log.i(TAG, msg)
+        try { com.lifepro.smartvoice.assistant.TriggerSignals.record("Maps", msg) } catch (_: Exception) {}
+    }
+
+    /**
+     * V2.6.7: sau lần gửi đầu. Khi không biết Maps có trên cùng không (wasOnTop==null, accessibility tắt)
+     * thì chỉ gửi 1 lần, không retry để tránh dội đôi.
+     */
+    private fun afterMapsLaunch(uri: String, sendPkg: String?, mapsPkg: String, wasOnTop: Boolean?) {
+        navLog("gửi lần 1 uri=$uri mapsTrênCùng=${wasOnTop ?: "không rõ"}")
+        if (wasOnTop == true) { releaseOverlayLater(); return }
+        if (wasOnTop == null) { releaseOverlayLater(); return }
+        val h = handler
+        fun resend(attempt: Int) {
+            val onTop = com.lifepro.smartvoice.assistant.ForegroundTracker.isOnTop(mapsPkg)
+            // Lần 2 luôn gửi; lần 3 chỉ gửi khi đã biết chắc Maps đang trên cùng (tránh gửi dồn khi không rõ)
+            if (attempt == 3 && onTop != true) { navLog("bỏ lần 3, mapsTrênCùng=${onTop ?: "không rõ"}"); return }
+            try {
+                val i = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (sendPkg != null) setPackage(sendPkg)
+                }
+                startForeground(i)
+                navLog("gửi lần $attempt, mapsTrênCùng=${onTop ?: "không rõ"}")
+            } catch (e: Exception) { navLog("gửi lần $attempt lỗi: ${e.message}") }
+        }
+        h.postDelayed({
+            val onTop = com.lifepro.smartvoice.assistant.ForegroundTracker.isOnTop(mapsPkg)
+            resend(2)
+            // Lúc 800ms mà Maps chưa lên hẳn (máy chậm/mở nguội) thì thử thêm lần nữa
+            if (onTop != true) h.postDelayed({ resend(3) }, 800)
+        }, 800)
+        // Giữ overlay qua cả lần gửi lại (Android 15 cần app còn hiển thị mới được mở Activity)
+        h.postDelayed({
+            try { com.lifepro.smartvoice.assistant.VoiceOverlayManager.dismiss() } catch (_: Exception) {}
+            try { com.lifepro.smartvoice.assistant.VoiceVisibility.isShowing = false } catch (_: Exception) {}
+            try { com.lifepro.smartvoice.assistant.VoiceGate.release() } catch (_: Exception) {}
+        }, 1900)
+    }
+
+    // Gỡ overlay/gate sau khi Maps đã lên, thay vì gỡ trước (Android 15 chặn mở Activity khi app không hiển thị).
+    private fun releaseOverlayLater() {
+        handler.postDelayed({
+            try { com.lifepro.smartvoice.assistant.VoiceOverlayManager.dismiss() } catch (_: Exception) {}
+            try { com.lifepro.smartvoice.assistant.VoiceVisibility.isShowing = false } catch (_: Exception) {}
+            try { com.lifepro.smartvoice.assistant.VoiceGate.release() } catch (_: Exception) {}
+        }, 700)
     }
 
     private fun launchUriWithPackage(primary: String, fallback: String?, pkg: String?): ActionResult {

@@ -47,6 +47,15 @@
         <package android:name="com.vietmap.ans" />
         <package android:name="com.vietmap.vietmaplive" />
         <package android:name="com.gofa.app" />
+        <package android:name="com.gofa.mobile" />
+        <package android:name="com.gofa.gofaapp" />
+        <package android:name="com.netflix.ninja" />
+        <package android:name="com.netflix.mediaclient" />
+        <package android:name="com.zing.mp3" />
+        <package android:name="vn.com.vtv.vtvgo" />
+        <package android:name="vn.fpt.play" />
+        <package android:name="com.fptplay.ottbox" />
+        <package android:name="com.spotify.music" />
         <package android:name="vn.com.vietmap.live" />
         <package android:name="com.google.android.apps.maps" />
         <package android:name="com.google.android.youtube" />
@@ -85,6 +94,16 @@
             android:name=".DebugVoiceActivity"
             android:exported="false"
             android:label="Thử Voice" />
+
+        <activity
+            android:name=".NavAppTestActivity"
+            android:exported="false"
+            android:label="Thử Vietmap / Gofa" />
+
+        <activity
+            android:name=".TelemetryDebugActivity"
+            android:exported="false"
+            android:label="Debug Telemetry" />
 
         <!-- Cách A NoDisplay: hứng null-intent không tạo window nên không nháy launcher phía sau -->
         <activity
