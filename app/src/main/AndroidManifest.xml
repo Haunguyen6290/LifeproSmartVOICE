@@ -60,6 +60,7 @@
         <package android:name="vn.com.vietmap.live" />
         <package android:name="com.google.android.apps.maps" />
         <package android:name="com.google.android.youtube" />
+        <package android:name="com.mvtube.car" />
     </queries>
 
     <application

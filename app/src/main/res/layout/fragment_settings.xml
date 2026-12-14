@@ -110,6 +110,26 @@
                     android:layout_marginVertical="12dp"
                     android:background="#E0E0E0" />
 
+                <!-- App nhạc / video mặc định (V3.0.2: YouTube / MVtube) -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Ứng dụng nhạc / video mặc định"
+                    android:textSize="14sp"
+                    android:textColor="@color/navy" />
+
+                <Spinner
+                    android:id="@+id/spinnerMusicApp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginVertical="12dp"
+                    android:background="#E0E0E0" />
+
                 <!-- TTS bật/tắt -->
                 <LinearLayout
                     android:layout_width="match_parent"

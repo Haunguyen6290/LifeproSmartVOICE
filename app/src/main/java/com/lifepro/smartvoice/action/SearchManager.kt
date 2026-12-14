@@ -7,7 +7,9 @@ import android.net.Uri
 import android.provider.MediaStore
 import com.lifepro.smartvoice.apps.AppRegistry
 import com.lifepro.smartvoice.assistant.TriggerSignals
+import com.lifepro.smartvoice.settings.SmartVoiceSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.HttpURLConnection
@@ -27,8 +29,19 @@ class SearchManager(private val context: Context) {
         private val ESCAPED_VIDEO_ID_RX = Regex("""videoId\\x22:\\x22([a-zA-Z0-9_-]{11})\\x22""")
     }
 
-    suspend fun searchYoutube(query: String, autoPlay: Boolean = false): ActionResult {
+    suspend fun searchYoutube(query: String, autoPlay: Boolean = false, appId: String? = null): ActionResult {
         if (query.isBlank()) return ActionResult.Failure("EMPTY_QUERY")
+
+        // V3.0.2: ưu tiên app người dùng nêu rõ ("mờ vê túp / em vi túp"), không nêu thì theo mặc định trong Cài đặt
+        val effectiveAppId = appId ?: try {
+            withContext(Dispatchers.IO) { SmartVoiceSettings(appContext).defaultMusicApp.first() }
+        } catch (_: Exception) { "youtube" }
+
+        if (effectiveAppId == "mvtube") {
+            val mvRes = launchMvtube(query, autoPlay, explicit = (appId == "mvtube"))
+            if (mvRes != null) return mvRes
+        }
+
         val encoded = Uri.encode(query)
         val ytPkg = AppRegistry.getInstalledPackage(appContext.packageManager, "youtube")
             ?: "com.google.android.youtube"
@@ -87,6 +100,35 @@ class SearchManager(private val context: Context) {
         } catch (e: Exception) {
             dismissOverlayNow()
             ActionResult.Failure(e.message ?: "SEARCH_FAILED")
+        }
+    }
+
+    /**
+     * V3.0.2: Mở/phát trực tiếp trên MVtube (com.mvtube.car).
+     * - autoPlay = true  -> MEDIA_PLAY_FROM_SEARCH (MVtube tự tìm & phát thẳng bài đầu tiên)
+     * - autoPlay = false -> ACTION_SEARCH (MVtube mở danh sách tìm kiếm)
+     * Trả về null nếu không cài MVtube và người dùng không yêu cầu đích danh (để fallback sang YouTube).
+     */
+    private fun launchMvtube(query: String, autoPlay: Boolean, explicit: Boolean): ActionResult? {
+        val mvPkg = AppRegistry.getInstalledPackage(appContext.packageManager, "mvtube")
+        if (mvPkg == null) {
+            return if (explicit) ActionResult.Failure("NOT_INSTALLED:MVtube") else null
+        }
+        val action = if (autoPlay) MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH else Intent.ACTION_SEARCH
+        return try {
+            val i = Intent(action).apply {
+                setPackage(mvPkg)
+                putExtra(AndroidSearchManager.QUERY, query)
+                if (autoPlay) putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            appContext.startActivity(i)
+            log("MVtube action=${if (autoPlay) "PLAY" else "SEARCH"} pkg=$mvPkg query=$query")
+            dismissOverlayLater()
+            ActionResult.Success
+        } catch (e: Exception) {
+            log("MVtube lỗi: ${e.message}")
+            if (explicit) ActionResult.Failure(e.message ?: "MVTUBE_FAILED") else null
         }
     }
 

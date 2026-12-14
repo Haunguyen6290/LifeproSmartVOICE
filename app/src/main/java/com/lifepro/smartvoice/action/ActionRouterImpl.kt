@@ -11,7 +11,7 @@ class ActionRouterImpl(
 ) : ActionRouter {
     override suspend fun execute(intent: VoiceIntent): ActionResult = when (intent) {
         is VoiceIntent.OpenApp -> appLauncher.launch(intent.appId)
-        is VoiceIntent.SearchYoutube -> searchManager.searchYoutube(intent.query, intent.autoPlay)
+        is VoiceIntent.SearchYoutube -> searchManager.searchYoutube(intent.query, intent.autoPlay, intent.appId)
         is VoiceIntent.SearchGoogle -> searchManager.searchGoogle(intent.query)
         is VoiceIntent.Navigate -> navigationManager.navigateSmart(intent.destination, intent.appId, intent.origin, intent.previewOnly)
         is VoiceIntent.SearchPlace -> navigationManager.searchPlace(intent.category, intent.location, null, null)

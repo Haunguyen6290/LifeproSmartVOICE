@@ -6,6 +6,7 @@ object AppRegistry {
 
     val all: List<AppDefinition> = listOf(
         AppDefinition("youtube", "YouTube", "com.google.android.youtube", supportsSearch = true),
+        AppDefinition("mvtube", "MVtube", "com.mvtube.car", supportsSearch = true),
         AppDefinition("googleMaps", "Google Maps", "com.google.android.apps.maps", supportsNavigation = true, supportsSearch = true),
         AppDefinition("vietmapLive", "Vietmap Live", "com.vietmap.live", supportsNavigation = true, supportsSearch = true),
         AppDefinition("gofa", "GOFA", "com.gofa.app", supportsNavigation = true, supportsSearch = true),
@@ -44,6 +45,7 @@ object AppRegistry {
         "gofa" to listOf("com.gofa.mobile", "com.gofa.app", "com.gofa.gofaapp"),
         "googleMaps" to listOf("com.google.android.apps.maps"),
         "youtube" to listOf("com.google.android.youtube"),
+        "mvtube" to listOf("com.mvtube.car"),
         "netflix" to listOf("com.netflix.ninja", "com.netflix.mediaclient"),
         "zingMp3" to listOf("com.zing.mp3"),
         "vtvGo" to listOf("vn.com.vtv.vtvgo"),
@@ -70,6 +72,7 @@ object AppRegistry {
                 if (id == "vietmapLive" && ("vietmap" in low)) return pn
                 if (id == "gofa" && ("gofa" in low)) return pn
                 if (id == "googleMaps" && low == "com.google.android.apps.maps") return pn
+                if (id == "mvtube" && ("mvtube" in low)) return pn
                 if (id == "netflix" && ("netflix" in low)) return pn
                 if (id == "zingMp3" && ("zing" in low)) return pn
                 if (id == "vtvGo" && ("vtv" in low)) return pn
@@ -122,6 +125,13 @@ object AppRegistry {
         if (Regex("""\bspo""").containsMatchIn(n) && "ti" in n && ("phi" in n || "fai" in n || "fi" in n)) return true
         return false
     }
+    private fun isMvtube(n: String): Boolean {
+        val s = n.trim()
+        if (s in setOf("mvtube", "mv tube", "mv tup", "mv túp")) return true
+        if (Regex("""^(?:mo|mờ)\s*(?:ve|vê|về|v)\s*(?:tube|tub|tup|túp|tiup|tuyp)$""").matches(s)) return true
+        if (Regex("""^(?:em|m)\s*(?:vi|vì|ve|vê)\s*(?:tube|tub|tup|túp|tiup|tuyp)$""").matches(s)) return true
+        return false
+    }
 
     // "vietmap" ngắn gọn đã đủ; mọi biến thể STT nghe nhầm live-> lai/líp/life/light đều chứa "vietmap" nên vẫn ăn.
     fun resolveNavAppId(raw: String?): String? {
@@ -158,8 +168,10 @@ object AppRegistry {
         if (isFptPlay(n)) return "fptPlay"
         if (isZingMp3(n)) return "zingMp3"
         if (isSpotify(n)) return "spotify"
+        if (isMvtube(n)) return "mvtube"
         return when (n) {
             "youtube", "you tube" -> "youtube"
+            "mvtube", "mv tube", "mờ vê túp", "em vi túp" -> "mvtube"
             "google maps", "google map", "maps", "bản đồ", "map" -> "googleMaps"
             "vietmap", "vietmap live", "vietmaplive" -> "vietmapLive"
             "gofa" -> "gofa"
@@ -183,8 +195,10 @@ object AppRegistry {
         if (isFptPlay(n)) return "fptPlay"
         if (isZingMp3(n)) return "zingMp3"
         if (isSpotify(n)) return "spotify"
+        if (isMvtube(n)) return "mvtube"
         return when (n) {
             "youtube", "you tube" -> "youtube"
+            "mvtube", "mv tube", "mo ve tup", "em vi tup" -> "mvtube"
             "google maps", "google map", "maps", "ban do", "map" -> "googleMaps"
             "vietmap", "vietmap live", "vietmaplive" -> "vietmapLive"
             "gofa" -> "gofa"

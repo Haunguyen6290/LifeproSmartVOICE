@@ -11,7 +11,7 @@ enum class VoiceAction {
 
 sealed class VoiceIntent {
     data class OpenApp(val appId: String) : VoiceIntent()
-    data class SearchYoutube(val query: String, val autoPlay: Boolean = false) : VoiceIntent()
+    data class SearchYoutube(val query: String, val autoPlay: Boolean = false, val appId: String? = null) : VoiceIntent()
     data class SearchGoogle(val query: String) : VoiceIntent()
     data class Navigate(val destination: String, val appId: String? = null, val origin: String? = null, val previewOnly: Boolean = false) : VoiceIntent()
     data class SearchPlace(val category: String, val location: String? = null) : VoiceIntent()

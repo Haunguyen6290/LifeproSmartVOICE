@@ -80,4 +80,16 @@ class YoutubeProbeTest {
         assertEquals("Sơn Tùng", yt("Sơn Tùng youtube"))
         assertEquals(VoiceIntent.OpenApp("youtube"), rule.parse("mở youtube"))
     }
+
+    @Test fun mvtube_moVaPhatThang() {
+        assertEquals(VoiceIntent.OpenApp("mvtube"), rule.parse("mở mờ vê túp"))
+        assertEquals(VoiceIntent.OpenApp("mvtube"), rule.parse("mở em vi túp"))
+        assertEquals(VoiceIntent.OpenApp("mvtube"), rule.parse("vào mờ vê túp"))
+        assertEquals(VoiceIntent.OpenApp("mvtube"), rule.parse("mở MVtube"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", true, "mvtube"), rule.parse("mở nhạc Sơn Tùng trên mờ vê túp"))
+        assertEquals(VoiceIntent.SearchYoutube("nhạc vàng", true, "mvtube"), rule.parse("phát nhạc vàng bằng em vi túp"))
+        assertEquals(VoiceIntent.SearchYoutube("Đen Vâu", true, "mvtube"), rule.parse("mở mờ vê túp Đen Vâu"))
+        assertEquals(VoiceIntent.SearchYoutube("Lạc Trôi", true, "mvtube"), rule.parse("nghe Lạc Trôi em vi túp"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", false, "mvtube"), rule.parse("tìm Sơn Tùng trên mờ vê túp"))
+    }
 }

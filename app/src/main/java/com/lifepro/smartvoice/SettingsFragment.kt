@@ -33,6 +33,7 @@ class SettingsFragment : Fragment() {
     private var _binding: FragmentSettingsBinding? = null
     private val binding get() = _binding!!
     private val navOptions = listOf("Google Maps" to "googleMaps", "Vietmap Live" to "vietmapLive", "GOFA" to "gofa")
+    private val musicOptions = listOf("YouTube" to "youtube", "MVtube" to "mvtube")
     private val voiceOptions = listOf("Nữ (ấm, mặc định)" to "female", "Nam" to "male")
     private var ttsManager: TtsManager? = null
 
@@ -67,6 +68,8 @@ class SettingsFragment : Fragment() {
         // Adapter cho spinner
         val navAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, navOptions.map { it.first })
         binding.spinnerNavApp.adapter = navAdapter
+        val musicAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, musicOptions.map { it.first })
+        binding.spinnerMusicApp.adapter = musicAdapter
         val voiceAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, voiceOptions.map { it.first })
         binding.spinnerTtsVoice.adapter = voiceAdapter
 
@@ -75,6 +78,9 @@ class SettingsFragment : Fragment() {
             val current = settings.defaultNavApp.first()
             val idx = navOptions.indexOfFirst { it.second == current }.coerceAtLeast(0)
             binding.spinnerNavApp.setSelection(idx)
+            val currentMusic = settings.defaultMusicApp.first()
+            val mIdx = musicOptions.indexOfFirst { it.second == currentMusic }.coerceAtLeast(0)
+            binding.spinnerMusicApp.setSelection(mIdx)
             binding.switchTts.isChecked = settings.ttsEnabled.first()
             val voice = settings.ttsVoice.first()
             val vIdx = voiceOptions.indexOfFirst { it.second == voice }.coerceAtLeast(0)
@@ -104,6 +110,16 @@ class SettingsFragment : Fragment() {
             override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) {
                 if (first) { first = false; return }
                 lifecycleScope.launch { settings.setDefaultNavApp(navOptions[pos].second) }
+            }
+            override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
+        }
+
+        // Spinner Music/Video App (YouTube / MVtube)
+        binding.spinnerMusicApp.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            var first = true
+            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                if (first) { first = false; return }
+                lifecycleScope.launch { settings.setDefaultMusicApp(musicOptions[pos].second) }
             }
             override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
         }

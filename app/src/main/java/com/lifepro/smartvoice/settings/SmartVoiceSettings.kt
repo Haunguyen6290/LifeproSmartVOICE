@@ -16,6 +16,7 @@ class SmartVoiceSettings(private val context: Context) {
 
     companion object {
         val KEY_DEFAULT_NAV_APP = stringPreferencesKey("default_nav_app")
+        val KEY_DEFAULT_MUSIC_APP = stringPreferencesKey("default_music_app") // "youtube" | "mvtube"
         val KEY_TTS_ENABLED = booleanPreferencesKey("tts_enabled")
         val KEY_TTS_VOICE = stringPreferencesKey("tts_voice") // "female" | "male"
         val KEY_FLOATING_ENABLED = booleanPreferencesKey("floating_enabled")
@@ -25,6 +26,8 @@ class SmartVoiceSettings(private val context: Context) {
     }
 
     val defaultNavApp: Flow<String> = context.dataStore.data.map { it[KEY_DEFAULT_NAV_APP] ?: "googleMaps" }
+    /** App phát nhạc/video mặc định khi không nêu tên app ("mở nhạc Sơn Tùng"): youtube hoặc mvtube. */
+    val defaultMusicApp: Flow<String> = context.dataStore.data.map { it[KEY_DEFAULT_MUSIC_APP] ?: "youtube" }
     val ttsEnabled: Flow<Boolean> = context.dataStore.data.map { it[KEY_TTS_ENABLED] ?: true }
     val ttsVoice: Flow<String> = context.dataStore.data.map { it[KEY_TTS_VOICE] ?: "female" }
     /** Nút nổi trên màn hình — dự phòng khi phím vô-lăng không gửi tín hiệu chuẩn. */
@@ -36,6 +39,7 @@ class SmartVoiceSettings(private val context: Context) {
     val nullIntentVoiceEnabled: Flow<Boolean> = context.dataStore.data.map { it[KEY_NULL_INTENT_VOICE_ENABLED] ?: false }
 
     suspend fun setDefaultNavApp(appId: String) { context.dataStore.edit { it[KEY_DEFAULT_NAV_APP] = appId } }
+    suspend fun setDefaultMusicApp(appId: String) { context.dataStore.edit { it[KEY_DEFAULT_MUSIC_APP] = appId } }
     suspend fun setTtsEnabled(enabled: Boolean) { context.dataStore.edit { it[KEY_TTS_ENABLED] = enabled } }
     suspend fun setTtsVoice(voice: String) { context.dataStore.edit { it[KEY_TTS_VOICE] = voice } }
     suspend fun setFloatingEnabled(enabled: Boolean) { context.dataStore.edit { it[KEY_FLOATING_ENABLED] = enabled } }
