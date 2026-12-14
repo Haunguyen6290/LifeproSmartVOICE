@@ -88,9 +88,9 @@ class RuleEngine {
             .find(tn)?.let { val raw = it.groupValues[1].trim(); val q = withNhacIfGenre(stripMusicPrefixAscii(raw)).ifEmpty { raw }; if (q.isNotEmpty() && q.length >= 2) return VoiceIntent.SearchYoutube(youtubeStripMusicSmart(q).ifEmpty { q }, isAutoPlayVerb(tn)) }
 
         rx("""^(?:mở|bật|phát|nghe)\s+(?:nhạc|bài hát|bài|video)\s+(.+)\s*$""")
-            .find(t)?.let { val q = it.groupValues[1].trim(); val cleaned = withNhacIfGenre(q.replace(Regex("^(nhạc|bài hát|bài|video)\\s+", RegexOption.IGNORE_CASE), "").trim()); if (cleaned.isNotEmpty() && cleaned.length >= 2) return VoiceIntent.SearchYoutube(cleaned) }
+            .find(t)?.let { val q = it.groupValues[1].trim(); val cleaned = withNhacIfGenre(q.replace(Regex("^(nhạc|bài hát|bài|video)\\s+", RegexOption.IGNORE_CASE), "").trim()); if (cleaned.isNotEmpty() && cleaned.length >= 2) return VoiceIntent.SearchYoutube(cleaned, true) }
         rx("""^(?:mo|bat|phat|nghe)\s+(?:nhac|bai hat|bai|video)\s+(.+)\s*$""")
-            .find(tn)?.let { val q = it.groupValues[1].trim(); val cleaned = withNhacIfGenre(q.replace(Regex("^(nhac|bai hat|bai|video)\\s+", RegexOption.IGNORE_CASE), "").trim()); if (cleaned.isNotEmpty() && cleaned.length >= 2) return VoiceIntent.SearchYoutube(cleaned) }
+            .find(tn)?.let { val q = it.groupValues[1].trim(); val cleaned = withNhacIfGenre(q.replace(Regex("^(nhac|bai hat|bai|video)\\s+", RegexOption.IGNORE_CASE), "").trim()); if (cleaned.isNotEmpty() && cleaned.length >= 2) return VoiceIntent.SearchYoutube(cleaned, true) }
 
         rx("""^tìm\s+nhạc\s+(.+?)(?:\s+(?:trên\s+)?youtube)?\s*$""").find(t)?.let {
             var q = it.groupValues[1].trim().replace(Regex("""\s+(?:trên\s+)?youtube\s*$""", RegexOption.IGNORE_CASE), "").trim()
@@ -119,9 +119,9 @@ class RuleEngine {
             val rawQ = original(t, tn, it.groups[1]!!.range)
             if (rawQ.length >= 2) {
                 val q = youtubeStripMusicSmart(rawQ)
-                if (q.length >= 2) return VoiceIntent.SearchYoutube(q)
-                if (q.isNotEmpty()) return VoiceIntent.SearchYoutube(q)
-                return VoiceIntent.SearchYoutube(rawQ)
+                if (q.length >= 2) return VoiceIntent.SearchYoutube(q, true)
+                if (q.isNotEmpty()) return VoiceIntent.SearchYoutube(q, true)
+                return VoiceIntent.SearchYoutube(rawQ, true)
             }
         }
 
@@ -234,7 +234,7 @@ class RuleEngine {
 
     private fun isAutoPlayVerb(t: String): Boolean {
         val k = deaccent(t).lowercase().trim()
-        return k.startsWith("mo ") || k.startsWith("bat ") || k.startsWith("phat ") || k.startsWith("nghe ")
+        return k.startsWith("mo ") || k.startsWith("bat ") || k.startsWith("phat ") || k.startsWith("nghe ") || k.startsWith("xem ")
     }
 
     private fun youtubeStripMusicSmart(q: String): String {

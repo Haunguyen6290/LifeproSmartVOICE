@@ -158,9 +158,9 @@ class RuleEngineTest {
 
     /** Từ khoá đẩy sang YouTube phải giữ dấu, không thì tìm ra kết quả khác. */
     @Test fun youtube_giuDauTiengViet() {
-        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở youtube Sơn Tùng"))
-        assertEquals(VoiceIntent.SearchYoutube("Trịnh Công Sơn"), rule.parse("mở youtube nhạc Trịnh Công Sơn"))
-        assertEquals(VoiceIntent.SearchYoutube("Mỹ Tâm"), rule.parse("mở nhạc Mỹ Tâm"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", true), rule.parse("mở youtube Sơn Tùng"))
+        assertEquals(VoiceIntent.SearchYoutube("Trịnh Công Sơn", true), rule.parse("mở youtube nhạc Trịnh Công Sơn"))
+        assertEquals(VoiceIntent.SearchYoutube("Mỹ Tâm", true), rule.parse("mở nhạc Mỹ Tâm"))
     }
 
     /** Nới YouTube: chỉ cần có youtube là hiểu, trước hay sau đều được. */
@@ -175,13 +175,13 @@ class RuleEngineTest {
 
     /** Bỏ nhạc thông minh: nhạc đỏ/vàng/bolero giữ, nhạc Sơn Tùng bỏ. */
     @Test fun youtube_nhacThongMinh() {
-        assertEquals(VoiceIntent.SearchYoutube("nhạc đỏ"), rule.parse("mở youtube nhạc đỏ"))
+        assertEquals(VoiceIntent.SearchYoutube("nhạc đỏ", true), rule.parse("mở youtube nhạc đỏ"))
         assertEquals(VoiceIntent.SearchYoutube("nhạc vàng"), rule.parse("youtube nhạc vàng"))
         assertEquals(VoiceIntent.SearchYoutube("nhạc bolero"), rule.parse("tìm nhạc bolero youtube"))
         assertEquals(VoiceIntent.SearchYoutube("nhạc tiền chiến"), rule.parse("youtube nhạc tiền chiến"))
-        assertEquals(VoiceIntent.SearchYoutube("nhạc trữ tình"), rule.parse("mở youtube nhạc trữ tình"))
-        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở youtube nhạc Sơn Tùng"))
-        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng"), rule.parse("mở nhạc Sơn Tùng"))
+        assertEquals(VoiceIntent.SearchYoutube("nhạc trữ tình", true), rule.parse("mở youtube nhạc trữ tình"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", true), rule.parse("mở youtube nhạc Sơn Tùng"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", true), rule.parse("mở nhạc Sơn Tùng"))
     }
 
     /** Tên địa điểm gửi sang app bản đồ cũng phải giữ dấu. */

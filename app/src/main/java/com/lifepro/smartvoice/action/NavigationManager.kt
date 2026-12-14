@@ -2,8 +2,14 @@ package com.lifepro.smartvoice.action
 
 import android.content.Context
 import android.content.Intent
+import android.location.Geocoder
 import android.net.Uri
 import com.lifepro.smartvoice.apps.AppRegistry
+import com.lifepro.smartvoice.assistant.VietmapAutomator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Locale
 
 class NavigationManager(private val context: Context) {
 
@@ -17,6 +23,22 @@ class NavigationManager(private val context: Context) {
         private const val TAG = "SmartVoiceNav"
     }
 
+    /** Phiên bản suspend dùng từ ActionRouterImpl: hỗ trợ geocode tọa độ cho Vietmap Live không block Main thread. */
+    suspend fun navigateSmart(destination: String, appId: String?, origin: String? = null, previewOnly: Boolean = false): ActionResult {
+        if (destination.isBlank()) return ActionResult.Failure("EMPTY_DESTINATION")
+        val effectiveAppId = appId ?: try {
+            withContext(Dispatchers.IO) {
+                com.lifepro.smartvoice.settings.SmartVoiceSettings(appContext).defaultNavAppBlocking()
+            }
+        } catch (_: Exception) { null }
+        val target = AppRegistry.findNavigationApp(effectiveAppId)
+        if (target?.id == "vietmapLive") {
+            val coords = withTimeoutOrNull(1500L) { geocodeVietnam(destination) }
+            return launchVietmapLive(destination, previewOnly, coords)
+        }
+        return navigate(destination, effectiveAppId, origin, previewOnly)
+    }
+
     fun navigate(destination: String, appId: String?, origin: String? = null, previewOnly: Boolean = false): ActionResult {
         if (destination.isBlank()) return ActionResult.Failure("EMPTY_DESTINATION")
         // Ưu tiên: app nói mồm trong câu ("bằng Vietmap/Gofa") đè mặc định; không nói thì dùng mặc định đã chọn trong Cài đặt.
@@ -24,27 +46,7 @@ class NavigationManager(private val context: Context) {
         val target = AppRegistry.findNavigationApp(effectiveAppId)
         val encoded = Uri.encode(destination)
         return when (target?.id) {
-            "vietmapLive" -> {
-                val pkg = AppRegistry.getInstalledPackage(appContext.packageManager, "vietmapLive")
-                // Vietmap: thu nhieu scheme vi moi ban/package khai khac nhau; uu tien mo dung package
-                // Neu pkg == null thi bao loi de biet cai thieu, khong roi xuong chooser Maps/Waze gay hieu nham
-                if (pkg == null) return ActionResult.Failure("NOT_INSTALLED:Vietmap Live")
-                val candidates = listOf(
-                    "vietmap://search?q=$encoded",
-                    "vietmaplive://search?q=$encoded",
-                    "vieomap://search?q=$encoded",
-                    "geo:0,0?q=$encoded"
-                )
-                // Thu tung URI voi dung package (khong dung resolveActivity de tranh queries thieu)
-                for (uri in candidates) {
-                    try {
-                        val i = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); setPackage(pkg) }
-                        appContext.startActivity(i); return ActionResult.Success
-                    } catch (_: Exception) {}
-                }
-                // Cuoi cung thu khong setPackage (de hien chooser neu that su khong bat duoc)
-                return launchUri(candidates.first(), "geo:0,0?q=$encoded")
-            }
+            "vietmapLive" -> launchVietmapLive(destination, previewOnly, null)
             "gofa" -> {
                 val pkg = AppRegistry.getInstalledPackage(appContext.packageManager, "gofa")
                 if (pkg == null) return ActionResult.Failure("NOT_INSTALLED:GOFA")
@@ -205,5 +207,85 @@ class NavigationManager(private val context: Context) {
                 else ActionResult.Failure("NO_APP_FOR_URI")
             } else ActionResult.Failure("NO_APP_FOR_URI")
         } catch (e: Exception) { ActionResult.Failure(e.message ?: "NAV_FAILED") }
+    }
+
+    /**
+     * Vietmap Live (2 tầng):
+     * - Tầng 1: Geocode tọa độ (nếu có) + bắn deep link ưu tiên tọa độ/tên vào đúng package Vietmap.
+     * - Tầng 2: Kích hoạt VietmapAutomator (qua VoiceAccessibilityService) để nếu Vietmap chỉ mở màn hình chính
+     *   hoặc dừng ở màn xem trước thì tự tìm, chọn kết quả đầu và bấm "Đi ngay / Bắt đầu".
+     */
+    private fun launchVietmapLive(
+        destination: String,
+        previewOnly: Boolean,
+        coords: Pair<Double, Double>?
+    ): ActionResult {
+        val pkg = AppRegistry.getInstalledPackage(appContext.packageManager, "vietmapLive")
+            ?: return ActionResult.Failure("NOT_INSTALLED:Vietmap Live")
+        val encoded = Uri.encode(destination)
+
+        // Bật sẵn auto-pilot trước khi mở Vietmap (tự hủy sau 16s nếu không cần)
+        VietmapAutomator.start(pkg, destination, previewOnly)
+
+        val candidates = mutableListOf<String>()
+        if (coords != null) {
+            val (lat, lng) = coords
+            candidates += "geo:$lat,$lng?q=$lat,$lng($encoded)"
+            candidates += "https://maps.vietmap.vn/?query=$lat,$lng"
+            navLog("Vietmap geocode ok: $destination -> $lat,$lng")
+        }
+        candidates += "vietmap://search?q=$encoded"
+        candidates += "vietmaplive://search?q=$encoded"
+        candidates += "geo:0,0?q=$encoded"
+
+        for (uri in candidates) {
+            try {
+                val i = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    setPackage(pkg)
+                }
+                startForeground(i)
+                navLog("Vietmap mở uri=$uri pkg=$pkg")
+                releaseOverlayLater()
+                return ActionResult.Success
+            } catch (_: Exception) {}
+        }
+
+        // Nếu mọi URI đều không được nhận bởi package, mở thẳng app để VietmapAutomator tự gõ tìm kiếm
+        try {
+            val launch = appContext.packageManager.getLaunchIntentForPackage(pkg)?.apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (launch != null) {
+                startForeground(launch)
+                navLog("Vietmap mở launcher pkg=$pkg (auto-nav sẽ nhập điểm đến)")
+                releaseOverlayLater()
+                return ActionResult.Success
+            }
+        } catch (e: Exception) {
+            navLog("Vietmap mở launcher lỗi: ${e.message}")
+        }
+
+        VietmapAutomator.cancel("không mở được Vietmap")
+        releaseOverlayLater()
+        return ActionResult.Failure("NAV_FAILED")
+    }
+
+    @Suppress("DEPRECATION")
+    private suspend fun geocodeVietnam(destination: String): Pair<Double, Double>? = withContext(Dispatchers.IO) {
+        try {
+            if (!Geocoder.isPresent()) return@withContext null
+            val geocoder = Geocoder(appContext, Locale("vi", "VN"))
+            val query = if ("việt nam" in destination.lowercase() || "viet nam" in destination.lowercase()) {
+                destination
+            } else {
+                "$destination, Việt Nam"
+            }
+            val list = geocoder.getFromLocationName(query, 1)
+            val first = list?.firstOrNull() ?: return@withContext null
+            first.latitude to first.longitude
+        } catch (_: Exception) {
+            null
+        }
     }
 }

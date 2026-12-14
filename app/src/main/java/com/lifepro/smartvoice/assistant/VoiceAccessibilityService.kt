@@ -12,15 +12,24 @@ import android.view.accessibility.AccessibilityEvent
 class VoiceAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // V2.6.7: theo dõi app trên cùng để NavigationManager biết Maps đang nổi hay đang chìm dưới app khác
-        if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        try {
-            // Chỉ tính màn hình chính, bỏ widget chạy trên màn ảo (Android 11+ mới có displayId)
-            if (android.os.Build.VERSION.SDK_INT >= 30 && event.displayId != android.view.Display.DEFAULT_DISPLAY) return
-            val cls = event.className?.toString() ?: ""
-            val isIme = cls.contains("InputMethod", true) || cls.contains("Keyboard", true)
-            ForegroundTracker.onWindowChanged(event.packageName?.toString(), isIme)
-        } catch (_: Exception) {}
+        if (event == null) return
+        val type = event.eventType
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            // V2.6.7: theo dõi app trên cùng để NavigationManager biết Maps đang nổi hay đang chìm dưới app khác
+            try {
+                // Chỉ tính màn hình chính, bỏ widget chạy trên màn ảo (Android 11+ mới có displayId)
+                if (android.os.Build.VERSION.SDK_INT >= 30 && event.displayId != android.view.Display.DEFAULT_DISPLAY) return
+                val cls = event.className?.toString() ?: ""
+                val isIme = cls.contains("InputMethod", true) || cls.contains("Keyboard", true)
+                ForegroundTracker.onWindowChanged(event.packageName?.toString(), isIme)
+            } catch (_: Exception) {}
+        }
+        // Tự động thao tác Vietmap Live CHỈ khi đang có lệnh dẫn đường chờ xử lý (bình thường thoát ngay)
+        if (VietmapAutomator.isActive() &&
+            (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+        ) {
+            try { VietmapAutomator.onAccessibilityEvent(this, event) } catch (_: Exception) {}
+        }
     }
 
     override fun onInterrupt() {}
