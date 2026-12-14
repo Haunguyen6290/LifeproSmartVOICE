@@ -59,7 +59,13 @@ class VoiceAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        VietmapAutomator.attachService(this)
         try { TriggerSignals.init(this) } catch (_: Exception) {}
         try { TriggerSignals.record("A11y", "AccessibilityService connected") } catch (_: Exception) {}
+    }
+
+    override fun onDestroy() {
+        VietmapAutomator.detachService()
+        super.onDestroy()
     }
 }

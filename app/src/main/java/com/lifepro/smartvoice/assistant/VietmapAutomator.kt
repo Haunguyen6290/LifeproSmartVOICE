@@ -3,21 +3,27 @@ package com.lifepro.smartvoice.assistant
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import java.lang.ref.WeakReference
 import java.text.Normalizer
 
 /**
- * Tự động thao tác UI bên trong Vietmap Live (Tầng 2 khi deep link chỉ mở app mà không tự tìm/dẫn đường).
+ * V3.0.1: Tự động thao tác UI bên trong Vietmap Live (Tầng 2 khi deep link chỉ mở màn hình bản đồ chính).
  *
- * Chỉ chạy khi có tác vụ đang chờ (tối đa 16 giây) và chỉ tác động đúng package Vietmap.
- * Bình thường không tiêu tốn CPU vì thoát ngay ở dòng đầu tiên.
+ * - Kết hợp cả AccessibilityEvent lẫn vòng quét chủ động 600ms (phòng trường hợp Vietmap mở xong đứng im không bắn event).
+ * - Quét cả rootInActiveWindow lẫn danh sách service.windows (hỗ trợ HUD/dialog nổi).
+ * - Tự tắt sau tối đa 16 giây hoặc ngay khi hoàn tất / người dùng chuyển app khác.
+ * - Ghi log 1 lần danh sách nút hiển thị trên Vietmap vào TriggerSignals nếu không nhận ra ô tìm kiếm.
  */
 object VietmapAutomator {
 
     private const val TASK_TIMEOUT_MS = 16_000L
     private const val THROTTLE_MS = 350L
+    private const val POLL_INTERVAL_MS = 600L
     private const val WAIT_SUGGESTIONS_MS = 1100L
     private const val WAIT_ROUTE_MS = 700L
 
@@ -36,15 +42,36 @@ object VietmapAutomator {
         var step: Step = Step.FIND_SEARCH,
         var stepChangedAt: Long = startedAt,
         var seenVietmap: Boolean = false,
-        var lastActionAt: Long = 0L
+        var lastActionAt: Long = 0L,
+        var dumpedUi: Boolean = false
     )
 
     @Volatile
     private var activeTask: Task? = null
 
+    @Volatile
+    private var serviceRef: WeakReference<AccessibilityService>? = null
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val pollRunnable = object : Runnable {
+        override fun run() {
+            val task = activeTask ?: return
+            val svc = serviceRef?.get()
+            if (svc == null) {
+                log("CẢNH BÁO: VoiceAccessibilityService chưa kết nối — cần tắt/bật lại Trợ năng!")
+                cancel("chưa có AccessibilityService")
+                return
+            }
+            processNow(svc, task, fromPoll = true)
+            if (activeTask != null) {
+                mainHandler.postDelayed(this, POLL_INTERVAL_MS)
+            }
+        }
+    }
+
     private val SEARCH_HINTS = listOf(
-        "tim kiem", "ban muon di dau", "nhap dia chi", "nhap diem den",
-        "diem den", "search", "where to", "tim dia diem"
+        "tim kiem", "ban muon di dau", "di dau", "nhap dia chi", "nhap diem den",
+        "diem den", "search", "where to", "tim dia diem", "tim noi den", "nhap noi den"
     )
     private val START_NAV_LABELS = setOf(
         "di ngay", "bat dau", "bat dau dan duong", "dan duong",
@@ -56,9 +83,19 @@ object VietmapAutomator {
         "them", "bo qua", "huy bo", "clear", "cancel", "home", "work", "recent"
     )
 
+    fun attachService(service: AccessibilityService) {
+        serviceRef = WeakReference(service)
+    }
+
+    fun detachService() {
+        serviceRef = null
+        mainHandler.removeCallbacks(pollRunnable)
+    }
+
     fun isActive(): Boolean = activeTask != null
 
     fun start(pkg: String, destination: String, previewOnly: Boolean = false) {
+        mainHandler.removeCallbacks(pollRunnable)
         val now = SystemClock.elapsedRealtime()
         activeTask = Task(
             pkg = pkg,
@@ -66,10 +103,12 @@ object VietmapAutomator {
             previewOnly = previewOnly,
             startedAt = now
         )
-        log("bắt đầu auto-nav pkg=$pkg dest=\"$destination\" preview=$previewOnly")
+        log("bắt đầu auto-nav pkg=$pkg dest=\"$destination\" preview=$previewOnly svc=${serviceRef?.get() != null}")
+        mainHandler.postDelayed(pollRunnable, 900L)
     }
 
     fun cancel(reason: String) {
+        mainHandler.removeCallbacks(pollRunnable)
         if (activeTask != null) {
             activeTask = null
             log("dừng auto-nav: $reason")
@@ -77,38 +116,47 @@ object VietmapAutomator {
     }
 
     fun onAccessibilityEvent(service: AccessibilityService, event: AccessibilityEvent) {
+        serviceRef = WeakReference(service)
         val task = activeTask ?: return
+        processNow(service, task, fromPoll = false)
+    }
+
+    private fun processNow(service: AccessibilityService, task: Task, fromPoll: Boolean) {
         val now = SystemClock.elapsedRealtime()
         if (now - task.startedAt > TASK_TIMEOUT_MS) {
-            cancel("hết thời gian chờ (${TASK_TIMEOUT_MS / 1000}s)")
+            cancel("hết thời gian chờ (${TASK_TIMEOUT_MS / 1000}s) ở bước ${task.step}")
             return
         }
-        if (now - task.lastActionAt < THROTTLE_MS) return
+        if (!fromPoll && now - task.lastActionAt < THROTTLE_MS) return
 
-        val root = try { service.rootInActiveWindow } catch (_: Exception) { null } ?: return
-        val curPkg = root.packageName?.toString() ?: return
-
-        if (curPkg != task.pkg) {
-            // Đã vào Vietmap rồi mà người dùng chuyển sang app khác -> hủy ngay
-            if (task.seenVietmap && curPkg != service.packageName) {
-                cancel("người dùng đã rời Vietmap sang $curPkg")
+        val roots = getVietmapRoots(service, task.pkg)
+        if (roots.isEmpty()) {
+            val activePkg = try { service.rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null }
+            if (activePkg == null && !task.dumpedUi && now - task.startedAt > 2500L) {
+                task.dumpedUi = true
+                log("rootInActiveWindow=null (hãy tắt rồi bật lại Trợ năng Lifepro SmartVOICE!)")
+            } else if (activePkg != null && activePkg != task.pkg && task.seenVietmap && activePkg != service.packageName) {
+                cancel("người dùng đã rời Vietmap sang $activePkg")
             }
             return
         }
+
         task.seenVietmap = true
         task.lastActionAt = now
 
-        val nodes = collectNodes(root, maxNodes = 180)
+        val nodes = ArrayList<AccessibilityNodeInfo>(96)
+        for (r in roots) {
+            collectNodes(r, nodes, maxNodes = 200)
+        }
         if (nodes.isEmpty()) return
 
-        // Lối tắt: nếu màn hình đã có nút "Đi ngay / Bắt đầu / Dẫn đường" (VD: deep link đã tìm sẵn điểm đến
-        // hoặc vừa chọn xong kết quả) -> bấm luôn nếu không phải previewOnly
+        // Lối tắt: nếu đã có nút "Đi ngay / Bắt đầu / Dẫn đường" -> bấm luôn (trừ khi previewOnly)
         if (!task.previewOnly && (task.step == Step.CLICK_GO || task.step == Step.FIND_SEARCH)) {
             val goNode = findStartNavButton(nodes)
             if (goNode != null && (task.step == Step.CLICK_GO || now - task.startedAt >= 900L)) {
                 if (clickNodeOrParent(goNode)) {
                     log("đã bấm nút dẫn đường: \"${nodeLabel(goNode)}\"")
-                    activeTask = null
+                    cancel("hoàn tất")
                     return
                 }
             }
@@ -116,7 +164,6 @@ object VietmapAutomator {
 
         when (task.step) {
             Step.FIND_SEARCH -> {
-                // Nếu trên màn hình đã có sẵn EditText -> nhảy thẳng sang bước nhập chữ
                 val edit = findEditText(nodes)
                 if (edit != null) {
                     task.step = Step.INPUT_TEXT
@@ -129,6 +176,9 @@ object VietmapAutomator {
                     log("đã bấm ô tìm kiếm: \"${nodeLabel(searchBtn)}\" id=${searchBtn.viewIdResourceName}")
                     task.step = Step.INPUT_TEXT
                     task.stepChangedAt = now
+                } else if (!task.dumpedUi && now - task.startedAt >= 2200L) {
+                    task.dumpedUi = true
+                    dumpNodesForDebug(nodes)
                 }
             }
 
@@ -136,8 +186,7 @@ object VietmapAutomator {
                 val edit = findEditText(nodes)
                 if (edit != null) {
                     handleInputText(task, edit, now)
-                } else if (now - task.stepChangedAt > 2500L) {
-                    // Nếu bấm lần đầu chưa mở ô nhập, thử bấm lại nút search
+                } else if (now - task.stepChangedAt > 2200L) {
                     val searchBtn = findSearchTrigger(nodes)
                     if (searchBtn != null && clickNodeOrParent(searchBtn)) {
                         log("thử bấm lại ô tìm kiếm")
@@ -147,7 +196,6 @@ object VietmapAutomator {
             }
 
             Step.PICK_RESULT -> {
-                // Đợi danh sách gợi ý tải về từ server Vietmap
                 if (now - task.stepChangedAt < WAIT_SUGGESTIONS_MS) return
                 val edit = findEditText(nodes)
                 val editBottom = if (edit != null) Rect().also { edit.getBoundsInScreen(it) }.bottom else 0
@@ -155,7 +203,7 @@ object VietmapAutomator {
                 if (suggestion != null && clickNodeOrParent(suggestion)) {
                     log("đã chọn kết quả: \"${nodeLabel(suggestion)}\"")
                     if (task.previewOnly) {
-                        activeTask = null
+                        cancel("hoàn tất xem trước")
                     } else {
                         task.step = Step.CLICK_GO
                         task.stepChangedAt = now
@@ -168,10 +216,37 @@ object VietmapAutomator {
                 val goNode = findStartNavButton(nodes)
                 if (goNode != null && clickNodeOrParent(goNode)) {
                     log("đã bấm nút dẫn đường: \"${nodeLabel(goNode)}\"")
-                    activeTask = null
+                    cancel("hoàn tất")
                 }
             }
         }
+    }
+
+    private fun getVietmapRoots(service: AccessibilityService, targetPkg: String): List<AccessibilityNodeInfo> {
+        val out = mutableListOf<AccessibilityNodeInfo>()
+        try {
+            val active = service.rootInActiveWindow
+            if (active != null && isVietmapPkg(active.packageName?.toString(), targetPkg)) {
+                out += active
+            }
+        } catch (_: Exception) {}
+        try {
+            val wins = service.windows
+            if (wins != null) {
+                for (w in wins) {
+                    val r = w.root ?: continue
+                    if (isVietmapPkg(r.packageName?.toString(), targetPkg) && out.none { it == r }) {
+                        out += r
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        return out
+    }
+
+    private fun isVietmapPkg(pkg: String?, targetPkg: String): Boolean {
+        if (pkg.isNullOrBlank()) return false
+        return pkg == targetPkg || "vietmap" in pkg.lowercase()
     }
 
     private fun handleInputText(task: Task, edit: AccessibilityNodeInfo, now: Long) {
@@ -198,7 +273,6 @@ object VietmapAutomator {
     }
 
     private fun findEditText(nodes: List<AccessibilityNodeInfo>): AccessibilityNodeInfo? {
-        // Ưu tiên EditText đang focus
         nodes.firstOrNull { isEditText(it) && it.isFocused }?.let { return it }
         return nodes.firstOrNull { isEditText(it) }
     }
@@ -210,17 +284,17 @@ object VietmapAutomator {
     }
 
     private fun findSearchTrigger(nodes: List<AccessibilityNodeInfo>): AccessibilityNodeInfo? {
-        // 1. Theo nhãn chữ/mô tả quen thuộc
+        // 1. Theo nhãn chữ/mô tả (kể cả multi-line trên Flutter)
         for (n in nodes) {
             if (!n.isVisibleToUser) continue
             val lbl = normalize(nodeLabel(n))
             if (lbl.isNotEmpty() && SEARCH_HINTS.any { it in lbl }) return n
         }
-        // 2. Theo resource-id chứa "search"
+        // 2. Theo resource-id chứa search / find / dest / address / query
         for (n in nodes) {
             if (!n.isVisibleToUser) continue
             val id = n.viewIdResourceName?.lowercase() ?: continue
-            if ("search" in id && ("btn" in id || "bar" in id || "box" in id || "edt" in id || "et_" in id || "tv_" in id || "iv_" in id || "layout" in id || n.isClickable)) {
+            if ("search" in id || "find" in id || "dest" in id || "address" in id || "query" in id) {
                 return n
             }
         }
@@ -243,7 +317,6 @@ object VietmapAutomator {
             if (label.length < 3) continue
             val norm = normalize(label)
             if (norm in IGNORE_SUGGESTION_LABELS) continue
-            // Bỏ qua chính dòng chữ đang gõ trong ô tìm kiếm nếu trùng hệt mà không nằm trong list
             val clickableTarget = findClickableAncestor(n) ?: continue
             val targetRect = Rect().also { clickableTarget.getBoundsInScreen(it) }
             if (targetRect.top < editBottom) continue
@@ -255,7 +328,6 @@ object VietmapAutomator {
         }
 
         if (candidates.isEmpty()) return null
-        // Ưu tiên điểm khớp cao nhất, hòa thì lấy dòng trên cùng (top nhỏ nhất)
         return candidates
             .distinctBy { it.first }
             .sortedWith(
@@ -279,6 +351,20 @@ object VietmapAutomator {
             }
         }
         return null
+    }
+
+    private fun dumpNodesForDebug(nodes: List<AccessibilityNodeInfo>) {
+        val summary = nodes
+            .filter { it.isVisibleToUser && (it.isClickable || nodeLabel(it).isNotEmpty() || !it.viewIdResourceName.isNullOrEmpty()) }
+            .take(18)
+            .joinToString(" | ") { n ->
+                val cls = n.className?.toString()?.substringAfterLast('.') ?: "?"
+                val id = n.viewIdResourceName?.substringAfterLast('/') ?: ""
+                val lbl = nodeLabel(n).replace("\n", " ").take(24)
+                val r = Rect().also { n.getBoundsInScreen(it) }
+                "$cls(id=$id,txt='$lbl',clk=${n.isClickable},[${r.left},${r.top},${r.right},${r.bottom}])"
+            }
+        log("UI Vietmap (${nodes.size} nodes): $summary")
     }
 
     private fun clickNodeOrParent(node: AccessibilityNodeInfo): Boolean {
@@ -309,8 +395,7 @@ object VietmapAutomator {
         return false
     }
 
-    private fun collectNodes(root: AccessibilityNodeInfo, maxNodes: Int): List<AccessibilityNodeInfo> {
-        val out = ArrayList<AccessibilityNodeInfo>(64)
+    private fun collectNodes(root: AccessibilityNodeInfo, out: MutableList<AccessibilityNodeInfo>, maxNodes: Int) {
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
         while (queue.isNotEmpty() && out.size < maxNodes) {
@@ -322,7 +407,6 @@ object VietmapAutomator {
                 if (child != null) queue.add(child)
             }
         }
-        return out
     }
 
     private fun nodeLabel(n: AccessibilityNodeInfo): String {
