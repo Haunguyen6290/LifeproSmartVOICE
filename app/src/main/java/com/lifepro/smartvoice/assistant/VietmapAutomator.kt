@@ -99,6 +99,10 @@ object VietmapAutomator {
 
     fun start(pkg: String, destination: String, previewOnly: Boolean = false) {
         mainHandler.removeCallbacks(pollRunnable)
+        if (serviceRef?.get() == null) {
+            log("Trợ năng đang tắt — chỉ dùng deep link cho Vietmap Live")
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         activeTask = Task(
             pkg = pkg,
@@ -106,7 +110,7 @@ object VietmapAutomator {
             previewOnly = previewOnly,
             startedAt = now
         )
-        log("bắt đầu auto-nav pkg=$pkg dest=\"$destination\" preview=$previewOnly svc=${serviceRef?.get() != null}")
+        log("bắt đầu auto-nav pkg=$pkg dest=\"$destination\" preview=$previewOnly")
         mainHandler.postDelayed(pollRunnable, 900L)
     }
 

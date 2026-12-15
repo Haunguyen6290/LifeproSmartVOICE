@@ -5,6 +5,7 @@ local.properties
 *.iml
 .idea/
 *.apk
+*.xapk
 *.aab
 .DS_Store
 Boot Lifepro SmartBOX/

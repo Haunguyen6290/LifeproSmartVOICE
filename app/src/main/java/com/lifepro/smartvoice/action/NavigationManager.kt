@@ -224,20 +224,26 @@ class NavigationManager(private val context: Context) {
             ?: return ActionResult.Failure("NOT_INSTALLED:Vietmap Live")
         val encoded = Uri.encode(destination)
 
-        // Bật sẵn auto-pilot trước khi mở Vietmap (tự hủy sau 16s nếu không cần)
+        // Bật sẵn auto-pilot dự phòng (chỉ chạy nếu Hỗ trợ tiếp cận đang bật; tự bấm "Đi ngay" nếu dừng ở màn xem trước)
         VietmapAutomator.start(pkg, destination, previewOnly)
 
+        // V3.0.6: Theo AndroidManifest thật của vn.vietmap.live (3.4.5), Vietmap Live khai báo nhận trực tiếp
+        // https://www.google.com/maps/... -> truyền tọa độ đã geocode thẳng vào package vn.vietmap.live (không cần Trợ năng).
         val candidates = mutableListOf<String>()
         if (coords != null) {
             val (lat, lng) = coords
+            if (previewOnly) {
+                candidates += "https://www.google.com/maps/search/?api=1&query=$lat,$lng"
+                candidates += "https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving"
+            } else {
+                candidates += "https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving"
+                candidates += "https://www.google.com/maps/search/?api=1&query=$lat,$lng"
+            }
             candidates += "vietmaplive://navigate?lat=$lat&lng=$lng&name=$encoded"
-            candidates += "geo:$lat,$lng?q=$lat,$lng($encoded)"
-            candidates += "https://maps.vietmap.vn/?query=$lat,$lng"
             navLog("Vietmap geocode ok: $destination -> $lat,$lng")
         }
+        candidates += "https://www.google.com/maps/search/?api=1&query=$encoded"
         candidates += "vietmaplive://search?q=$encoded"
-        candidates += "vietmap://search?q=$encoded"
-        candidates += "geo:0,0?q=$encoded"
 
         for (uri in candidates) {
             try {
