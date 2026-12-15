@@ -154,6 +154,14 @@ class DiagnosticsFragment : Fragment() {
             Toast.makeText(requireContext(), r.toString(), Toast.LENGTH_SHORT).show()
         }
         binding.btnTestAssistant.setOnClickListener { startActivity(Intent(requireContext(), DebugVoiceActivity::class.java)) }
+        binding.btnTestNavApps.setOnClickListener {
+            try { startActivity(Intent(requireContext(), NavAppTestActivity::class.java)) }
+            catch (e: Exception) { Toast.makeText(requireContext(), "Lỗi: ${e.message}", Toast.LENGTH_SHORT).show() }
+        }
+        binding.btnDebugTelemetry.setOnClickListener {
+            try { startActivity(Intent(requireContext(), TelemetryDebugActivity::class.java)) }
+            catch (e: Exception) { Toast.makeText(requireContext(), "Lỗi: ${e.message}", Toast.LENGTH_SHORT).show() }
+        }
         binding.btnExportLog.setOnClickListener {
             try {
                 val file = logger.logFile()

@@ -2,44 +2,36 @@ package com.lifepro.smartvoice
 
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
-import com.lifepro.smartvoice.action.AppLauncher
-import com.lifepro.smartvoice.action.NavigationManager
 import com.lifepro.smartvoice.assistant.AssistantRoleHelper
+import com.lifepro.smartvoice.assistant.VoiceAccessibilityService
 import com.lifepro.smartvoice.databinding.FragmentSettingsBinding
-import com.lifepro.smartvoice.places.PlaceCategories
 import com.lifepro.smartvoice.settings.SmartVoiceSettings
+import com.lifepro.smartvoice.telemetry.AppUpdater
 import com.lifepro.smartvoice.tts.TtsManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * SettingsFragment - Cài đặt gọn gàng cho Lifepro SmartVOICE
- * V2.6.0 - Đã bỏ: floating, Tucson null, học phím, export trace, accessibility, độ sáng
+ * Tab 1 — Cài đặt chính (gọn, sạch, 1 chạm cho kỹ thuật & khách hàng).
+ * Toàn bộ danh mục địa điểm chuyển sang Tab "Hướng dẫn", công cụ test/debug chuyển sang Tab "Kỹ thuật".
  */
 class SettingsFragment : Fragment() {
 
     private var _binding: FragmentSettingsBinding? = null
     private val binding get() = _binding!!
-    private val navOptions = listOf("Google Maps" to "googleMaps", "Vietmap Live" to "vietmapLive", "GOFA" to "gofa")
-    private val musicOptions = listOf("YouTube" to "youtube", "MVtube" to "mvtube")
-    private val voiceOptions = listOf("Nữ (ấm, mặc định)" to "female", "Nam" to "male")
     private var ttsManager: TtsManager? = null
+    private var isBindingState = false
 
-    /** Launcher cho hộp thoại Role */
     private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        refreshAssistantCard()
+        refreshPermissionCards()
         if (res.resultCode != android.app.Activity.RESULT_OK) {
             val stillNotDefault = try { !AssistantRoleHelper.isAssistantDefault(requireContext()) } catch (_: Exception) { true }
             if (stillNotDefault) {
@@ -64,37 +56,50 @@ class SettingsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val settings = SmartVoiceSettings(requireContext())
+        binding.tvAppVersion.text = "Phiên bản hiện tại: v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})"
 
-        // Adapter cho spinner
-        val navAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, navOptions.map { it.first })
-        binding.spinnerNavApp.adapter = navAdapter
-        val musicAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, musicOptions.map { it.first })
-        binding.spinnerMusicApp.adapter = musicAdapter
-        val voiceAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, voiceOptions.map { it.first })
-        binding.spinnerTtsVoice.adapter = voiceAdapter
-
-        // Load settings
+        // Tải cài đặt ban đầu
         viewLifecycleOwner.lifecycleScope.launch {
-            val current = settings.defaultNavApp.first()
-            val idx = navOptions.indexOfFirst { it.second == current }.coerceAtLeast(0)
-            binding.spinnerNavApp.setSelection(idx)
-            val currentMusic = settings.defaultMusicApp.first()
-            val mIdx = musicOptions.indexOfFirst { it.second == currentMusic }.coerceAtLeast(0)
-            binding.spinnerMusicApp.setSelection(mIdx)
-            binding.switchTts.isChecked = settings.ttsEnabled.first()
-            val voice = settings.ttsVoice.first()
-            val vIdx = voiceOptions.indexOfFirst { it.second == voice }.coerceAtLeast(0)
-            binding.spinnerTtsVoice.setSelection(vIdx)
+            isBindingState = true
+            try {
+                val nav = settings.defaultNavApp.first()
+                binding.toggleNavApp.check(
+                    when (nav) {
+                        "vietmapLive" -> R.id.btnNavVietmap
+                        "gofa" -> R.id.btnNavGofa
+                        else -> R.id.btnNavGoogleMaps
+                    }
+                )
+                val music = settings.defaultMusicApp.first()
+                binding.toggleMusicApp.check(
+                    if (music == "mvtube") R.id.btnMusicMvtube else R.id.btnMusicYoutube
+                )
+                binding.switchTts.isChecked = settings.ttsEnabled.first()
+                val voice = settings.ttsVoice.first()
+                binding.toggleTtsVoice.check(
+                    if (voice == "male") R.id.btnVoiceMale else R.id.btnVoiceFemale
+                )
+            } finally {
+                isBindingState = false
+            }
         }
 
-        // Card Trợ lý
-        refreshAssistantCard()
-        binding.btnAssistantPermanent.setOnClickListener {
-            if (AssistantRoleHelper.isAssistantDefault(requireContext())) {
-                AssistantRoleHelper.openVoiceInputSettings(requireContext())
-            } else {
-                requestAssistantRole()
+        // Toggle App dẫn đường
+        binding.toggleNavApp.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked || isBindingState) return@addOnButtonCheckedListener
+            val appId = when (checkedId) {
+                R.id.btnNavVietmap -> "vietmapLive"
+                R.id.btnNavGofa -> "gofa"
+                else -> "googleMaps"
             }
+            lifecycleScope.launch { settings.setDefaultNavApp(appId) }
+        }
+
+        // Toggle App nhạc / video
+        binding.toggleMusicApp.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked || isBindingState) return@addOnButtonCheckedListener
+            val appId = if (checkedId == R.id.btnMusicMvtube) "mvtube" else "youtube"
+            lifecycleScope.launch { settings.setDefaultMusicApp(appId) }
         }
 
         // TTS Manager
@@ -104,212 +109,89 @@ class SettingsFragment : Fragment() {
             ttsManager?.init(voice) { _ -> updateTtsStatus() }
         }
 
-        // Spinner Nav App
-        binding.spinnerNavApp.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            var first = true
-            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                if (first) { first = false; return }
-                lifecycleScope.launch { settings.setDefaultNavApp(navOptions[pos].second) }
-            }
-            override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
-        }
-
-        // Spinner Music/Video App (YouTube / MVtube)
-        binding.spinnerMusicApp.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            var first = true
-            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                if (first) { first = false; return }
-                lifecycleScope.launch { settings.setDefaultMusicApp(musicOptions[pos].second) }
-            }
-            override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
-        }
-
-        // Spinner TTS Voice
-        binding.spinnerTtsVoice.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            var first = true
-            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                if (first) { first = false; return }
-                val chosen = voiceOptions[pos].second
-                lifecycleScope.launch { settings.setTtsVoice(chosen) }
-                ttsManager?.applyVoice(chosen)
-                updateTtsStatus()
-                ttsManager?.speak(getString(R.string.tts_test_sentence))
-            }
-            override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
-        }
-
-        // Switch TTS
         binding.switchTts.setOnCheckedChangeListener { _, checked ->
+            if (isBindingState) return@setOnCheckedChangeListener
             lifecycleScope.launch { settings.setTtsEnabled(checked) }
         }
 
-        // Nút TTS Test
+        binding.toggleTtsVoice.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked || isBindingState) return@addOnButtonCheckedListener
+            val voice = if (checkedId == R.id.btnVoiceMale) "male" else "female"
+            lifecycleScope.launch {
+                settings.setTtsVoice(voice)
+                ttsManager?.applyVoice(voice)
+                updateTtsStatus()
+            }
+        }
+
         binding.btnTtsTest.setOnClickListener {
-            val mgr = ttsManager
-            if (mgr == null || !mgr.isReady()) {
-                Toast.makeText(requireContext(), getString(R.string.settings_tts_status_missing), Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
+            val mgr = ttsManager ?: return@setOnClickListener
+            mgr.isEnabled = true
+            if (!mgr.isReady()) {
+                Toast.makeText(requireContext(), getString(R.string.settings_tts_status_missing), Toast.LENGTH_LONG).show()
+            } else {
+                mgr.speak("Xin chào, tôi là trợ lý giọng nói Lifepro SmartVOICE.")
             }
-            mgr.speak(getString(R.string.tts_test_sentence))
         }
 
-        // Nút TTS Install
         binding.btnTtsInstall.setOnClickListener {
-            try {
-                startActivity(ttsManager?.openInstallVoiceIntent() ?: ttsManager!!.openTtsSettingsIntent())
-            } catch (e: Exception) {
-                try { startActivity(ttsManager!!.openTtsSettingsIntent()) } catch (_: Exception) {
-                    Toast.makeText(requireContext(), e.message, Toast.LENGTH_SHORT).show()
-                }
+            val mgr = ttsManager ?: return@setOnClickListener
+            try { startActivity(mgr.openInstallVoiceIntent()) } catch (_: Exception) {
+                try { startActivity(mgr.openTtsSettingsIntent()) } catch (_: Exception) {}
             }
         }
 
-        // Nút test YouTube
-        binding.btnTestYoutube.setOnClickListener {
-            val r = AppLauncher(requireContext()).launch("youtube")
-            Toast.makeText(requireContext(), if (r is com.lifepro.smartvoice.action.ActionResult.Success) "Đã mở YouTube" else "Chưa cài YouTube", Toast.LENGTH_SHORT).show()
-        }
-
-        // Nút test Maps
-        binding.btnTestMaps.setOnClickListener {
-            val r = NavigationManager(requireContext()).navigate("Hồ Gươm", null)
-            Toast.makeText(requireContext(), r.toString(), Toast.LENGTH_SHORT).show()
-        }
-
-        // V3.0.5: kiểm tra cập nhật OTA thủ công qua GitHub Releases
-        binding.btnCheckUpdate.setOnClickListener {
-            Toast.makeText(requireContext(), "Đang kiểm tra bản mới...", Toast.LENGTH_SHORT).show()
-            com.lifepro.smartvoice.telemetry.AppUpdater.check(requireContext(), force = true) { msg ->
-                context?.let { ctx -> Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show() }
+        // Quyền hệ thống
+        refreshPermissionCards()
+        binding.btnAssistantPermanent.setOnClickListener {
+            if (AssistantRoleHelper.isAssistantDefault(requireContext())) {
+                AssistantRoleHelper.openVoiceInputSettings(requireContext())
+            } else {
+                activity?.let { act -> AssistantRoleHelper.requestRole(act, roleLauncher) }
             }
         }
-
-        // V3.0.4: mở nhanh Cài đặt Hỗ trợ tiếp cận (Accessibility)
         binding.btnOpenAccessibility.setOnClickListener {
             try {
-                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             } catch (e: Exception) {
                 Toast.makeText(requireContext(), "Không mở được Hỗ trợ tiếp cận: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
 
-        // V2.6.6: màn thử link Vietmap / Gofa
-        binding.btnTestNavApps.setOnClickListener {
-            try {
-                startActivity(Intent(requireContext(), NavAppTestActivity::class.java))
-            } catch (e: Exception) {
-                Toast.makeText(requireContext(), "Lỗi: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        // Nút Debug Telemetry
-        binding.btnDebugTelemetry.setOnClickListener {
-            try {
-                startActivity(Intent(requireContext(), TelemetryDebugActivity::class.java))
-            } catch (e: Exception) {
-                Toast.makeText(requireContext(), "Lỗi: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        // Danh mục địa điểm
-        renderPlaceCategories(settings)
-        binding.btnPlaceReset.setOnClickListener {
-            lifecycleScope.launch {
-                PlaceCategories.resetToDefaults()
-                settings.setPlaceCategoriesJson(null)
-                renderPlaceCategories(settings)
-                Toast.makeText(requireContext(), "Đã khôi phục mặc định", Toast.LENGTH_SHORT).show()
+        // Kiểm tra cập nhật OTA
+        binding.btnCheckUpdate.setOnClickListener {
+            Toast.makeText(requireContext(), "Đang kiểm tra bản mới...", Toast.LENGTH_SHORT).show()
+            AppUpdater.check(requireContext(), force = true) { msg ->
+                context?.let { ctx -> Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show() }
             }
         }
     }
 
-    private fun renderPlaceCategories(settings: SmartVoiceSettings) {
-        val container = binding.placeCategoriesContainer
-        container.removeAllViews()
-        for (cat in PlaceCategories.all) {
-            val row = layoutInflater.inflate(android.R.layout.simple_list_item_2, container, false)
-            val title = row.findViewById<TextView>(android.R.id.text1)
-            val subtitle = row.findViewById<TextView>(android.R.id.text2)
-            title.text = "${cat.query} (${cat.id})"
-            title.textSize = 13f
-            subtitle.text = cat.keywords.joinToString(", ")
-            subtitle.textSize = 11f
-            row.setOnClickListener { showEditPlaceCategoryDialog(cat, settings) }
-            container.addView(row)
-            val divider = View(requireContext()).apply {
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
-                setBackgroundColor(0xFFE0E0E0.toInt())
-            }
-            container.addView(divider)
+    private fun isAccessibilityEnabled(): Boolean {
+        return try {
+            val enabled = Settings.Secure.getString(
+                requireContext().contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            ) ?: return false
+            val target = "${requireContext().packageName}/${VoiceAccessibilityService::class.java.name}"
+            val shortTarget = "${requireContext().packageName}/.assistant.VoiceAccessibilityService"
+            enabled.contains(target, ignoreCase = true) || enabled.contains(shortTarget, ignoreCase = true)
+        } catch (_: Exception) {
+            false
         }
     }
 
-    private fun showEditPlaceCategoryDialog(cat: PlaceCategories.PlaceCategory, settings: SmartVoiceSettings) {
-        val input = EditText(requireContext()).apply {
-            setText(cat.keywords.joinToString(", "))
-            hint = "Từ khóa, cách nhau bằng dấu phẩy (không dấu, chữ thường)"
-        }
-        val accInput = EditText(requireContext()).apply {
-            setText(cat.keywordsAccented.joinToString(", "))
-            hint = "Từ khóa có dấu (nếu có), cách nhau bằng dấu phẩy"
-        }
-        val queryInput = EditText(requireContext()).apply {
-            setText(cat.query)
-            hint = "Tên hiển thị / gửi sang bản đồ (có dấu)"
-        }
-        val layout = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(32, 16, 32, 0)
-            addView(TextView(context).apply { text = "Tên hiển thị"; textSize = 12f })
-            addView(queryInput)
-            addView(TextView(context).apply { text = "Từ khóa (không dấu)"; textSize = 12f })
-            addView(input)
-            addView(TextView(context).apply { text = "Từ khóa có dấu"; textSize = 12f })
-            addView(accInput)
-        }
-        AlertDialog.Builder(requireContext())
-            .setTitle("Sửa: ${cat.id}")
-            .setView(layout)
-            .setPositiveButton("Lưu") { _, _ ->
-                val newQuery = queryInput.text.toString().trim().ifEmpty { cat.query }
-                val newKws = input.text.toString().split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-                val newKwsAcc = accInput.text.toString().split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                if (newKws.isEmpty() && newKwsAcc.isEmpty()) {
-                    Toast.makeText(requireContext(), "Phải có ít nhất một từ khóa", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
-                }
-                val updated = PlaceCategories.PlaceCategory(cat.id, newQuery, newKws, newKwsAcc)
-                PlaceCategories.setAll(PlaceCategories.all.map { if (it.id == cat.id) updated else it })
-                lifecycleScope.launch {
-                    settings.setPlaceCategoriesJson(PlaceCategories.toJson())
-                    renderPlaceCategories(settings)
-                }
-            }
-            .setNegativeButton("Hủy", null)
-            .show()
-    }
-
-    private fun refreshAssistantCard() {
+    private fun refreshPermissionCards() {
         val b = _binding ?: return
         val isDefault = try { AssistantRoleHelper.isAssistantDefault(requireContext()) } catch (_: Exception) { false }
-        b.cardAssistantPermanent.visibility = View.VISIBLE
-        try {
-            val desc = if (isDefault) getString(R.string.assistant_permanent_desc_default)
-            else getString(R.string.assistant_permanent_desc_not_default)
-            b.tvAssistantPermanentDesc.text = desc
-            b.tvAssistantPermanentStatus.text = if (isDefault) getString(R.string.assistant_status_default)
-            else getString(R.string.assistant_status_not_default)
-            b.tvAssistantPermanentStatus.setTextColor(
-                if (isDefault) 0xFF2E7D32.toInt() else 0xFFC62828.toInt()
-            )
-            b.btnAssistantPermanent.text = if (isDefault) getString(R.string.btn_assistant_open_settings)
-            else getString(R.string.btn_assistant_set_default)
-        } catch (_: Exception) {}
-    }
+        b.tvAssistantPermanentStatus.text = if (isDefault) "● Đã chọn làm mặc định" else "● Chưa chọn (bấm phím vô-lăng có thể ra Gemini)"
+        b.tvAssistantPermanentStatus.setTextColor(if (isDefault) 0xFF2E7D32.toInt() else 0xFFC62828.toInt())
+        b.btnAssistantPermanent.text = if (isDefault) "Cài đặt" else "Thiết lập"
 
-    private fun requestAssistantRole() {
-        val act = activity ?: return
-        AssistantRoleHelper.requestRole(act, roleLauncher)
+        val a11yOn = isAccessibilityEnabled()
+        b.tvAccessibilityStatus.text = if (a11yOn) "● Đang bật" else "● Đang tắt (chỉ cần khi dùng dự phòng)"
+        b.tvAccessibilityStatus.setTextColor(if (a11yOn) 0xFF2E7D32.toInt() else 0xFF64748B.toInt())
+        b.btnOpenAccessibility.text = if (a11yOn) "Cài đặt" else "Bật"
     }
 
     private fun updateTtsStatus() {
@@ -322,6 +204,7 @@ class SettingsFragment : Fragment() {
         } else {
             val label = mgr.currentVoiceLabel.ifEmpty { getString(R.string.settings_tts_status_ready) }
             b.tvTtsStatus.text = label
+            b.tvTtsStatus.setTextColor(0xFF64748B.toInt())
             b.btnTtsInstall.visibility = View.GONE
         }
     }
@@ -332,14 +215,14 @@ class SettingsFragment : Fragment() {
             val voice = SmartVoiceSettings(requireContext()).ttsVoice.first()
             ttsManager?.applyVoice(voice)
             updateTtsStatus()
-            refreshAssistantCard()
+            refreshPermissionCards()
         }
     }
 
     override fun onDestroyView() {
+        super.onDestroyView()
         ttsManager?.shutdown()
         ttsManager = null
-        super.onDestroyView()
         _binding = null
     }
 }

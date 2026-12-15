@@ -18,8 +18,12 @@
         android:id="@+id/tabLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@color/white"
+        android:elevation="2dp"
+        app:tabIndicatorColor="@color/lifepro_green_dark"
+        app:tabIndicatorHeight="3dp"
         app:tabSelectedTextColor="@color/lifepro_green_dark"
-        app:tabIndicatorColor="@color/lifepro_green_end" />
+        app:tabTextColor="#64748B" />
 
     <androidx.viewpager2.widget.ViewPager2
         android:id="@+id/viewPager"
