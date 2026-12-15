@@ -176,6 +176,14 @@ class SettingsFragment : Fragment() {
             Toast.makeText(requireContext(), r.toString(), Toast.LENGTH_SHORT).show()
         }
 
+        // V3.0.5: kiểm tra cập nhật OTA thủ công qua GitHub Releases
+        binding.btnCheckUpdate.setOnClickListener {
+            Toast.makeText(requireContext(), "Đang kiểm tra bản mới...", Toast.LENGTH_SHORT).show()
+            com.lifepro.smartvoice.telemetry.AppUpdater.check(requireContext(), force = true) { msg ->
+                context?.let { ctx -> Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show() }
+            }
+        }
+
         // V3.0.4: mở nhanh Cài đặt Hỗ trợ tiếp cận (Accessibility)
         binding.btnOpenAccessibility.setOnClickListener {
             try {

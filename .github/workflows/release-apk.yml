@@ -1,0 +1,97 @@
+name: Build & Release Lifepro SmartVOICE APK
+
+on:
+  push:
+    tags:
+      - 'v3*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Số phiên bản mới (ví dụ: 3.0.5)'
+        required: true
+        default: '3.0.5'
+      notes:
+        description: 'Ghi chú cập nhật (tùy chọn)'
+        required: false
+        default: 'Cập nhật phiên bản mới cho Lifepro SmartVOICE.'
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Resolve version tag
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RAW="${{ github.event.inputs.version }}"
+            TAG="v${RAW#v}"
+            NOTES="${{ github.event.inputs.notes }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            NOTES="Phát hành Lifepro SmartVOICE ${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "notes=${NOTES}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify versionName matches release tag
+        run: |
+          GRADLE_VER=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          TAG_VER="${{ steps.ver.outputs.tag }}"
+          TAG_VER="${TAG_VER#v}"
+          if [ "$GRADLE_VER" != "$TAG_VER" ]; then
+            echo "Mismatch: app/build.gradle.kts versionName=$GRADLE_VER != tag=$TAG_VER"
+            exit 1
+          fi
+
+      - name: Restore signing keystore from Secret
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Error: Missing GitHub Secret KEYSTORE_BASE64"
+            exit 1
+          fi
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "Error: Missing GitHub Secret KEYSTORE_PASSWORD"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
+
+      - name: Run unit tests & build Release APK
+        env:
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle testDebugUnitTest assembleRelease --no-daemon
+
+      - name: Prepare APK file
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "SmartVOICE_${{ steps.ver.outputs.tag }}_release.apk"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: "Lifepro SmartVOICE ${{ steps.ver.outputs.tag }}"
+          body: ${{ steps.ver.outputs.notes }}
+          files: "SmartVOICE_${{ steps.ver.outputs.tag }}_release.apk"

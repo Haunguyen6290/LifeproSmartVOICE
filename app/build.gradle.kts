@@ -5,11 +5,15 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Mật khẩu khóa ký đọc từ local.properties (không commit): signing.storePassword / signing.keyPassword
+// Mật khẩu khóa ký & Supabase đọc từ local.properties (máy dev) hoặc biến môi trường (GitHub Actions)
 val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { this.load(it) }
 }
+fun cfg(prop: String, env: String, default: String = ""): String =
+    localProps.getProperty(prop)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(env)?.takeIf { it.isNotBlank() }
+        ?: default
 
 android {
     namespace = "com.lifepro.smartvoice"
@@ -17,19 +21,19 @@ android {
     signingConfigs {
         create("release") {
             storeFile = file("../release.keystore")
-            storePassword = localProps.getProperty("signing.storePassword", "")
-            keyAlias = localProps.getProperty("signing.keyAlias", "lifepro")
-            keyPassword = localProps.getProperty("signing.keyPassword", "")
+            storePassword = cfg("signing.storePassword", "KEYSTORE_PASSWORD")
+            keyAlias = cfg("signing.keyAlias", "KEY_ALIAS", "lifepro")
+            keyPassword = cfg("signing.keyPassword", "KEY_PASSWORD")
         }
     }
     defaultConfig {
         applicationId = "com.lifepro.smartvoice"
         minSdk = 28
         targetSdk = 34
-        versionCode = 304
-        versionName = "3.0.4"
-        buildConfigField("String", "SUPABASE_URL", "\"${localProps.getProperty("supabase.url", "https://kibxnlhgdprkevqnbtfy.supabase.co")}\"")
-        buildConfigField("String", "SUPABASE_KEY", "\"${localProps.getProperty("supabase.key", "")}\"")
+        versionCode = 305
+        versionName = "3.0.5"
+        buildConfigField("String", "SUPABASE_URL", "\"${cfg("supabase.url", "SUPABASE_URL", "https://kibxnlhgdprkevqnbtfy.supabase.co")}\"")
+        buildConfigField("String", "SUPABASE_KEY", "\"${cfg("supabase.key", "SUPABASE_KEY")}\"")
     }
     buildTypes {
         release {
