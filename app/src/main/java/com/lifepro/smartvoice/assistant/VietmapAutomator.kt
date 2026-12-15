@@ -24,6 +24,7 @@ object VietmapAutomator {
     private const val TASK_TIMEOUT_MS = 16_000L
     private const val THROTTLE_MS = 350L
     private const val POLL_INTERVAL_MS = 600L
+    private const val DEEP_LINK_GRACE_MS = 3500L
     private const val WAIT_SUGGESTIONS_MS = 1100L
     private const val WAIT_ROUTE_MS = 700L
 
@@ -38,6 +39,7 @@ object VietmapAutomator {
         val pkg: String,
         val destination: String,
         val previewOnly: Boolean,
+        val deepLinkSent: Boolean,
         val startedAt: Long,
         var step: Step = Step.FIND_SEARCH,
         var stepChangedAt: Long = startedAt,
@@ -97,7 +99,7 @@ object VietmapAutomator {
 
     fun isActive(): Boolean = activeTask != null
 
-    fun start(pkg: String, destination: String, previewOnly: Boolean = false) {
+    fun start(pkg: String, destination: String, previewOnly: Boolean = false, deepLinkSent: Boolean = false) {
         mainHandler.removeCallbacks(pollRunnable)
         if (serviceRef?.get() == null) {
             log("Trợ năng đang tắt — chỉ dùng deep link cho Vietmap Live")
@@ -108,9 +110,10 @@ object VietmapAutomator {
             pkg = pkg,
             destination = destination.trim(),
             previewOnly = previewOnly,
+            deepLinkSent = deepLinkSent,
             startedAt = now
         )
-        log("bắt đầu auto-nav pkg=$pkg dest=\"$destination\" preview=$previewOnly")
+        log("bắt đầu auto-nav pkg=$pkg dest=\"$destination\" preview=$previewOnly deepLink=$deepLinkSent")
         mainHandler.postDelayed(pollRunnable, 900L)
     }
 
@@ -153,89 +156,105 @@ object VietmapAutomator {
 
         val rootBounds = Rect().also { roots.first().getBoundsInScreen(it) }
         val nodes = ArrayList<AccessibilityNodeInfo>(96)
-        for (r in roots) {
-            collectNodes(r, nodes, maxNodes = 200)
-        }
-        if (nodes.isEmpty()) return
-
-        // Lối tắt: nếu đã có nút "Đi ngay / Bắt đầu / Dẫn đường" -> bấm luôn (trừ khi previewOnly)
-        if (!task.previewOnly && (task.step == Step.CLICK_GO || task.step == Step.FIND_SEARCH)) {
-            val goNode = findStartNavButton(nodes)
-            if (goNode != null && (task.step == Step.CLICK_GO || now - task.startedAt >= 900L)) {
-                if (clickNodeOrParent(goNode)) {
-                    log("đã bấm nút dẫn đường: \"${nodeLabel(goNode)}\"")
-                    cancel("hoàn tất")
-                    return
-                }
+        try {
+            for (r in roots) {
+                collectNodes(r, nodes, maxNodes = 200)
             }
-        }
+            if (nodes.isEmpty()) return
 
-        when (task.step) {
-            Step.FIND_SEARCH -> {
-                val edit = findEditText(nodes)
-                if (edit != null) {
-                    task.step = Step.INPUT_TEXT
-                    task.stepChangedAt = now
-                    handleInputText(task, edit, now)
-                    return
-                }
-                val searchBtn = findSearchTrigger(nodes, rootBounds)
-                if (searchBtn != null && clickNodeOrParent(searchBtn)) {
-                    val r = Rect().also { searchBtn.getBoundsInScreen(it) }
-                    log("đã bấm ô tìm kiếm: \"${nodeLabel(searchBtn)}\" [${r.left},${r.top},${r.right},${r.bottom}]")
-                    task.step = Step.INPUT_TEXT
-                    task.stepChangedAt = now
-                } else if (!task.dumpedFind && now - task.startedAt >= 2200L) {
-                    task.dumpedFind = true
-                    dumpNodesForDebug("FIND", nodes)
+            // Lối tắt: nếu đã có nút "Đi ngay / Bắt đầu / Dẫn đường" -> bấm luôn (trừ khi previewOnly).
+            // Ở bước FIND_SEARCH chỉ khớp nhãn chữ tường minh (không khớp resource-id chung chung để tránh bấm nhầm icon).
+            if (!task.previewOnly && (task.step == Step.CLICK_GO || task.step == Step.FIND_SEARCH)) {
+                val allowIdFallback = (task.step == Step.CLICK_GO)
+                val goNode = findStartNavButton(nodes, allowIdFallback)
+                if (goNode != null && (task.step == Step.CLICK_GO || now - task.startedAt >= 900L)) {
+                    if (clickNodeOrParent(goNode)) {
+                        log("đã bấm nút dẫn đường: \"${nodeLabel(goNode)}\"")
+                        cancel("hoàn tất")
+                        return
+                    }
                 }
             }
 
-            Step.INPUT_TEXT -> {
-                val edit = findEditText(nodes)
-                if (edit != null) {
-                    handleInputText(task, edit, now)
-                } else if (now - task.stepChangedAt > 2200L) {
-                    if (!task.dumpedInput) {
-                        task.dumpedInput = true
-                        dumpNodesForDebug("INPUT", nodes)
+            when (task.step) {
+                Step.FIND_SEARCH -> {
+                    val edit = findEditText(nodes)
+                    if (edit != null) {
+                        task.step = Step.INPUT_TEXT
+                        task.stepChangedAt = now
+                        handleInputText(task, edit, now)
+                        return
+                    }
+                    // Nếu vừa gửi deep link Google Maps, cho Vietmap 3.5s để tự xử lý lộ trình trước khi fallback bấm kính lúp
+                    if (task.deepLinkSent && now - task.startedAt < DEEP_LINK_GRACE_MS) {
+                        return
                     }
                     val searchBtn = findSearchTrigger(nodes, rootBounds)
                     if (searchBtn != null && clickNodeOrParent(searchBtn)) {
-                        log("thử bấm lại ô tìm kiếm")
+                        val r = Rect().also { searchBtn.getBoundsInScreen(it) }
+                        log("đã bấm ô tìm kiếm: \"${nodeLabel(searchBtn)}\" [${r.left},${r.top},${r.right},${r.bottom}]")
+                        task.step = Step.INPUT_TEXT
                         task.stepChangedAt = now
+                    } else if (!task.dumpedFind && now - task.startedAt >= (if (task.deepLinkSent) DEEP_LINK_GRACE_MS + 1500L else 2200L)) {
+                        task.dumpedFind = true
+                        dumpNodesForDebug("FIND", nodes)
+                    }
+                }
+
+                Step.INPUT_TEXT -> {
+                    val edit = findEditText(nodes)
+                    if (edit != null) {
+                        handleInputText(task, edit, now)
+                    } else if (now - task.stepChangedAt > 2200L) {
+                        if (!task.dumpedInput) {
+                            task.dumpedInput = true
+                            dumpNodesForDebug("INPUT", nodes)
+                        }
+                        val searchBtn = findSearchTrigger(nodes, rootBounds)
+                        if (searchBtn != null && clickNodeOrParent(searchBtn)) {
+                            log("thử bấm lại ô tìm kiếm")
+                            task.stepChangedAt = now
+                        }
+                    }
+                }
+
+                Step.PICK_RESULT -> {
+                    if (now - task.stepChangedAt < WAIT_SUGGESTIONS_MS) return
+                    val edit = findEditText(nodes)
+                    val editBottom = if (edit != null) Rect().also { edit.getBoundsInScreen(it) }.bottom else 0
+                    val suggestion = findBestSuggestion(nodes, task.destination, editBottom)
+                    if (suggestion != null && clickNodeOrParent(suggestion)) {
+                        log("đã chọn kết quả: \"${nodeLabel(suggestion)}\"")
+                        if (task.previewOnly) {
+                            cancel("hoàn tất xem trước")
+                        } else {
+                            task.step = Step.CLICK_GO
+                            task.stepChangedAt = now
+                        }
+                    } else if (!task.dumpedPick && now - task.stepChangedAt >= 3000L) {
+                        task.dumpedPick = true
+                        dumpNodesForDebug("PICK", nodes)
+                    }
+                }
+
+                Step.CLICK_GO -> {
+                    if (now - task.stepChangedAt < WAIT_ROUTE_MS) return
+                    val goNode = findStartNavButton(nodes, allowIdFallback = true)
+                    if (goNode != null && clickNodeOrParent(goNode)) {
+                        log("đã bấm nút dẫn đường: \"${nodeLabel(goNode)}\"")
+                        cancel("hoàn tất")
+                    } else if (!task.dumpedGo && now - task.stepChangedAt >= 3000L) {
+                        task.dumpedGo = true
+                        dumpNodesForDebug("GO", nodes)
                     }
                 }
             }
-
-            Step.PICK_RESULT -> {
-                if (now - task.stepChangedAt < WAIT_SUGGESTIONS_MS) return
-                val edit = findEditText(nodes)
-                val editBottom = if (edit != null) Rect().also { edit.getBoundsInScreen(it) }.bottom else 0
-                val suggestion = findBestSuggestion(nodes, task.destination, editBottom)
-                if (suggestion != null && clickNodeOrParent(suggestion)) {
-                    log("đã chọn kết quả: \"${nodeLabel(suggestion)}\"")
-                    if (task.previewOnly) {
-                        cancel("hoàn tất xem trước")
-                    } else {
-                        task.step = Step.CLICK_GO
-                        task.stepChangedAt = now
-                    }
-                } else if (!task.dumpedPick && now - task.stepChangedAt >= 3000L) {
-                    task.dumpedPick = true
-                    dumpNodesForDebug("PICK", nodes)
-                }
-            }
-
-            Step.CLICK_GO -> {
-                if (now - task.stepChangedAt < WAIT_ROUTE_MS) return
-                val goNode = findStartNavButton(nodes)
-                if (goNode != null && clickNodeOrParent(goNode)) {
-                    log("đã bấm nút dẫn đường: \"${nodeLabel(goNode)}\"")
-                    cancel("hoàn tất")
-                } else if (!task.dumpedGo && now - task.stepChangedAt >= 3000L) {
-                    task.dumpedGo = true
-                    dumpNodesForDebug("GO", nodes)
+        } finally {
+            // Android 9-12 (API < 33) cần recycle node tránh rò rỉ pool binder
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+                for (n in nodes) {
+                    @Suppress("DEPRECATION")
+                    try { n.recycle() } catch (_: Exception) {}
                 }
             }
         }
@@ -378,12 +397,13 @@ object VietmapAutomator {
             .firstOrNull()?.first
     }
 
-    private fun findStartNavButton(nodes: List<AccessibilityNodeInfo>): AccessibilityNodeInfo? {
+    private fun findStartNavButton(nodes: List<AccessibilityNodeInfo>, allowIdFallback: Boolean): AccessibilityNodeInfo? {
         for (n in nodes) {
             if (!n.isVisibleToUser) continue
             val norm = normalize(nodeLabel(n))
             if (norm in START_NAV_LABELS) return n
         }
+        if (!allowIdFallback) return null
         for (n in nodes) {
             if (!n.isVisibleToUser) continue
             val id = n.viewIdResourceName?.lowercase() ?: continue

@@ -105,4 +105,13 @@ class YoutubeProbeTest {
         assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", true, "mvtube"), rule.parse("mở youtube không quảng cáo Sơn Tùng"))
         assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", false, "mvtube"), rule.parse("tìm Sơn Tùng trên youtube không quảng cáo"))
     }
+
+    @Test fun explicitYoutubeOverridesDefault() {
+        // Khi người dùng nói đích danh "trên youtube" -> appId phải là "youtube" (không bị defaultMusicApp="mvtube" đè)
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", true, "youtube"), rule.parse("mở nhạc Sơn Tùng trên youtube"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", true, "youtube"), rule.parse("xem Sơn Tùng trên youtube"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", false, "youtube"), rule.parse("tìm Sơn Tùng trên youtube"))
+        // Không nêu tên app -> appId = null để dùng mặc định trong Cài đặt
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", true, null), rule.parse("mở nhạc Sơn Tùng"))
+    }
 }

@@ -31,6 +31,7 @@ object VoiceOverlayManager {
 
     private var windowManager: WindowManager? = null
     private var overlay: VoiceSessionOverlayView? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
     // V3.0 (Hướng A): giữ nóng recognizer + tts + settings cache xuyên suốt các phiên để bấm là nghe ngay
     private var warmRecognizer: AndroidSpeechRecognizer? = null
     private var warmTts: TtsManager? = null
@@ -46,6 +47,11 @@ object VoiceOverlayManager {
     /** true khi phiên đã xong/đang báo lỗi và chờ tự đóng — lúc này bấm voice = nghe lại. */
     @Volatile private var closing = false
 
+    private inline fun runOnMain(crossinline block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) block()
+        else mainHandler.post { block() }
+    }
+
     /**
      * V3.0 (Hướng A): gọi từ VoiceTriggerService.onCreate để làm nóng sẵn:
      * - SpeechRecognizer (bind IPC trước, giảm 300-800ms khi bấm phím vô-lăng)
@@ -55,7 +61,7 @@ object VoiceOverlayManager {
     fun warmUp(context: Context) {
         val ctx = context.applicationContext
         appCtx = ctx
-        Handler(Looper.getMainLooper()).post {
+        runOnMain {
             try {
                 if (warmRecognizer == null) {
                     warmRecognizer = AndroidSpeechRecognizer(ctx)
@@ -74,6 +80,16 @@ object VoiceOverlayManager {
                     }
                 }
             } catch (_: Exception) {}
+        }
+    }
+
+    /** Dọn tài nguyên giữ nóng khi VoiceTriggerService dừng hẳn. */
+    fun releaseWarmResources() {
+        runOnMain {
+            try { warmRecognizer?.destroy() } catch (_: Exception) {}
+            warmRecognizer = null
+            try { warmTts?.shutdown() } catch (_: Exception) {}
+            warmTts = null
         }
     }
 
@@ -165,16 +181,24 @@ object VoiceOverlayManager {
                     try { mgr.init(cachedTtsVoice) } catch (_: Exception) {}
                 }
             } else {
-                // Cập nhật cache cài đặt ngầm không chặn luồng mở mic
+                // Cập nhật cache bật/tắt & giọng đọc TTS ngầm không chặn luồng mở mic
                 warmScope.launch {
-                    try { cachedTtsEnabled = SmartVoiceSettings(ctx).ttsEnabled.first() } catch (_: Exception) {}
+                    try {
+                        val settings = SmartVoiceSettings(ctx)
+                        cachedTtsEnabled = settings.ttsEnabled.first()
+                        val newVoice = settings.ttsVoice.first()
+                        if (newVoice != cachedTtsVoice) {
+                            cachedTtsVoice = newVoice
+                            try { warmTts?.applyVoice(newVoice) } catch (_: Exception) {}
+                        }
+                    } catch (_: Exception) {}
                 }
             }
             val pipe = VoicePipeline(
                 context = ctx,
                 scope = sc,
                 onState = { st ->
-                    Handler(Looper.getMainLooper()).post {
+                    runOnMain {
                         try { overlay?.bind(st) } catch (_: Exception) {}
                     }
                 },
@@ -205,17 +229,17 @@ object VoiceOverlayManager {
                 val r = rec.listen(
                     timeoutMs = com.lifepro.smartvoice.speech.SpeechRecognizerEngine.DEFAULT_LISTEN_TIMEOUT_MS,
                     onPartial = { partial ->
-                        if (mySession == sessionId) Handler(Looper.getMainLooper()).post {
+                        if (mySession == sessionId) runOnMain {
                             try { view.bind(VoiceSessionUiState.Listening(partial)) } catch (_: Exception) {}
                         }
                     },
                     onReady = {
-                        if (mySession == sessionId) Handler(Looper.getMainLooper()).post {
+                        if (mySession == sessionId) runOnMain {
                             try { view.bind(VoiceSessionUiState.Listening(partialText = "", statusHint = "")) } catch (_: Exception) {}
                         }
                     },
                     onRms = { rms ->
-                        if (mySession == sessionId) Handler(Looper.getMainLooper()).post {
+                        if (mySession == sessionId) runOnMain {
                             try { view.setAudioLevel(rms) } catch (_: Exception) {}
                         }
                     }

@@ -21,6 +21,7 @@ class WaveformView @JvmOverloads constructor(
     }
     private val animators = mutableListOf<ValueAnimator>()
     private val scales = floatArrayOf(0.35f, 0.35f, 0.35f)
+    private val barMultipliers = floatArrayOf(0.85f, 1.0f, 0.78f)
     private var voiceBoost = 0f
     private var running = false
     private var phaseOffsetMs: Long = 0
@@ -70,7 +71,6 @@ class WaveformView @JvmOverloads constructor(
         val gap = barW * 0.5f
         val centerY = height / 2f
         val maxH = height * 0.85f
-        val barMultipliers = floatArrayOf(0.85f, 1.0f, 0.78f)
         repeat(3) { i ->
             val base = scales[i] * 0.45f
             val reactive = (0.22f + voiceBoost * 0.78f) * barMultipliers[i]

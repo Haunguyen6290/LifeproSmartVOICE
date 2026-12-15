@@ -9,7 +9,9 @@ import com.lifepro.smartvoice.apps.AppRegistry
 import com.lifepro.smartvoice.assistant.TriggerSignals
 import com.lifepro.smartvoice.settings.SmartVoiceSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.HttpURLConnection
@@ -27,6 +29,14 @@ class SearchManager(private val context: Context) {
         private val ANY_VIDEO_ID_RX = Regex(""""videoId"\s*:\s*"([a-zA-Z0-9_-]{11})"""")
         // Dự phòng cho m.youtube.com (escape \x22)
         private val ESCAPED_VIDEO_ID_RX = Regex("""videoId\\x22:\\x22([a-zA-Z0-9_-]{11})\\x22""")
+
+        internal fun extractFirstVideoId(html: CharSequence): String? {
+            VIDEO_RENDERER_ID_RX.find(html)?.groupValues?.getOrNull(1)?.let { return it }
+            COMPACT_VIDEO_ID_RX.find(html)?.groupValues?.getOrNull(1)?.let { return it }
+            ANY_VIDEO_ID_RX.find(html)?.groupValues?.getOrNull(1)?.let { return it }
+            ESCAPED_VIDEO_ID_RX.find(html)?.groupValues?.getOrNull(1)?.let { return it }
+            return null
+        }
     }
 
     suspend fun searchYoutube(query: String, autoPlay: Boolean = false, appId: String? = null): ActionResult {
@@ -165,11 +175,12 @@ class SearchManager(private val context: Context) {
     private suspend fun fetchFirstVideoId(rawQuery: String, encodedQuery: String): String? = withContext(Dispatchers.IO) {
         // Cách 1 (chính): YouTube InnerTube JSON API — nhẹ, JSON chuẩn, trả đúng videoRenderer đầu tiên
         fetchViaInnerTube(rawQuery)?.let { return@withContext it }
+        if (!currentCoroutineContext().isActive) return@withContext null
         // Cách 2 (dự phòng): trang mobile web (hỗ trợ cả \x22videoId\x22)
         fetchViaMobileWeb(encodedQuery)
     }
 
-    private fun fetchViaInnerTube(rawQuery: String): String? {
+    private suspend fun fetchViaInnerTube(rawQuery: String): String? {
         var conn: HttpURLConnection? = null
         return try {
             val url = URL("https://www.youtube.com/youtubei/v1/search")
@@ -202,14 +213,14 @@ class SearchManager(private val context: Context) {
             conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                 val buf = CharArray(8192)
                 var total = 0
-                while (total < 350_000) {
+                while (total < 350_000 && currentCoroutineContext().isActive) {
+                    val prevLen = sb.length
                     val n = reader.read(buf)
                     if (n <= 0) break
                     sb.append(buf, 0, n)
                     total += n
-                    if (total >= 16_384) {
-                        VIDEO_RENDERER_ID_RX.find(sb)?.groupValues?.getOrNull(1)?.let { return it }
-                    }
+                    val scanFrom = (prevLen - 80).coerceAtLeast(0)
+                    VIDEO_RENDERER_ID_RX.find(sb, scanFrom)?.groupValues?.getOrNull(1)?.let { return it }
                 }
             }
             extractFirstVideoId(sb)
@@ -221,7 +232,7 @@ class SearchManager(private val context: Context) {
         }
     }
 
-    private fun fetchViaMobileWeb(encodedQuery: String): String? {
+    private suspend fun fetchViaMobileWeb(encodedQuery: String): String? {
         var conn: HttpURLConnection? = null
         return try {
             val url = URL("https://m.youtube.com/results?search_query=$encodedQuery&hl=vi&gl=VN")
@@ -238,14 +249,14 @@ class SearchManager(private val context: Context) {
             conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                 val buf = CharArray(8192)
                 var total = 0
-                while (total < 450_000) {
+                while (total < 450_000 && currentCoroutineContext().isActive) {
+                    val prevLen = sb.length
                     val n = reader.read(buf)
                     if (n <= 0) break
                     sb.append(buf, 0, n)
                     total += n
-                    if (total >= 65_536) {
-                        extractFirstVideoId(sb)?.let { return it }
-                    }
+                    val scanFrom = (prevLen - 80).coerceAtLeast(0)
+                    extractFirstVideoId(sb.subSequence(scanFrom, sb.length))?.let { return it }
                 }
             }
             extractFirstVideoId(sb)
@@ -255,14 +266,6 @@ class SearchManager(private val context: Context) {
         } finally {
             try { conn?.disconnect() } catch (_: Exception) {}
         }
-    }
-
-    internal fun extractFirstVideoId(html: CharSequence): String? {
-        VIDEO_RENDERER_ID_RX.find(html)?.groupValues?.getOrNull(1)?.let { return it }
-        COMPACT_VIDEO_ID_RX.find(html)?.groupValues?.getOrNull(1)?.let { return it }
-        ANY_VIDEO_ID_RX.find(html)?.groupValues?.getOrNull(1)?.let { return it }
-        ESCAPED_VIDEO_ID_RX.find(html)?.groupValues?.getOrNull(1)?.let { return it }
-        return null
     }
 
     private fun dismissOverlayNow() {

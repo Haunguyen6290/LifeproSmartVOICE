@@ -266,6 +266,7 @@ class VoiceTriggerService : Service() {
         receiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
         receiver = null
         hideBubble()
+        try { VoiceOverlayManager.releaseWarmResources() } catch (_: Exception) {}
         serviceScope.cancel()
         super.onDestroy()
     }

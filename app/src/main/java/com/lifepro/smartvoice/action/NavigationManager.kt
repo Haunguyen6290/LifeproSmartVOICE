@@ -224,9 +224,6 @@ class NavigationManager(private val context: Context) {
             ?: return ActionResult.Failure("NOT_INSTALLED:Vietmap Live")
         val encoded = Uri.encode(destination)
 
-        // Bật sẵn auto-pilot dự phòng (chỉ chạy nếu Hỗ trợ tiếp cận đang bật; tự bấm "Đi ngay" nếu dừng ở màn xem trước)
-        VietmapAutomator.start(pkg, destination, previewOnly)
-
         // V3.0.6: Theo AndroidManifest thật của vn.vietmap.live (3.4.5), Vietmap Live khai báo nhận trực tiếp
         // https://www.google.com/maps/... -> truyền tọa độ đã geocode thẳng vào package vn.vietmap.live (không cần Trợ năng).
         val candidates = mutableListOf<String>()
@@ -252,6 +249,8 @@ class NavigationManager(private val context: Context) {
                     setPackage(pkg)
                 }
                 startForeground(i)
+                // Bật auto-pilot chế độ deepLinkSent=true (đợi 3.5s cho Vietmap tính lộ trình, chỉ bấm "Đi ngay" sớm)
+                VietmapAutomator.start(pkg, destination, previewOnly, deepLinkSent = true)
                 navLog("Vietmap mở uri=$uri pkg=$pkg")
                 releaseOverlayLater()
                 return ActionResult.Success
@@ -265,6 +264,7 @@ class NavigationManager(private val context: Context) {
             }
             if (launch != null) {
                 startForeground(launch)
+                VietmapAutomator.start(pkg, destination, previewOnly, deepLinkSent = false)
                 navLog("Vietmap mở launcher pkg=$pkg (auto-nav sẽ nhập điểm đến)")
                 releaseOverlayLater()
                 return ActionResult.Success

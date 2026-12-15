@@ -40,7 +40,7 @@ object AppRegistry {
 
     /** Vietmap/Gofa có nhiều bản trên từng box — kiểm tra cả alias, không chỉ 1 package. */
     private val packageAliases: Map<String, List<String>> = mapOf(
-        "vietmapLive" to listOf("com.vietmap.live", "com.vietmap.gls", "com.vietmap.ans", "com.vietmap.vietmaplive", "vn.com.vietmap.live", "com.vietmap.s2", "com.vietmap.navigation", "com.vietmap.hud", "com.vietmap.vietmapLive"),
+        "vietmapLive" to listOf("vn.vietmap.live", "com.vietmap.live", "com.vietmap.gls", "com.vietmap.ans", "com.vietmap.vietmaplive", "vn.com.vietmap.live", "com.vietmap.s2", "com.vietmap.navigation", "com.vietmap.hud", "com.vietmap.vietmapLive"),
         // com.gofa.mobile là gói trên Play Store (tra cứu 10/2026)
         "gofa" to listOf("com.gofa.mobile", "com.gofa.app", "com.gofa.gofaapp"),
         "googleMaps" to listOf("com.google.android.apps.maps"),

@@ -43,6 +43,7 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <package android:name="vn.vietmap.live" />
         <package android:name="com.vietmap.live" />
         <package android:name="com.vietmap.gls" />
         <package android:name="com.vietmap.ans" />
