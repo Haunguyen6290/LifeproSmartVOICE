@@ -224,11 +224,13 @@ class NavigationManager(private val context: Context) {
             ?: return ActionResult.Failure("NOT_INSTALLED:Vietmap Live")
         val encoded = Uri.encode(destination)
 
-        // V3.0.6: Theo AndroidManifest thật của vn.vietmap.live (3.4.5), Vietmap Live khai báo nhận trực tiếp
-        // https://www.google.com/maps/... -> truyền tọa độ đã geocode thẳng vào package vn.vietmap.live (không cần Trợ năng).
+        // V3.1.1: Dùng đúng deep link chính thức của Vietmap Live (vn.vietmap.live) mà Kiki Auto sử dụng:
+        // vietmaplive://companion/navigation?lat=...&lng=...&long=...&poiName=...
+        // -> Nhảy thẳng vào dẫn đường, không hiện hộp thoại "Thông tin chia sẻ", không cần bật Trợ năng!
         val candidates = mutableListOf<String>()
         if (coords != null) {
             val (lat, lng) = coords
+            candidates += "vietmaplive://companion/navigation?lat=$lat&lng=$lng&long=$lng&poiName=$encoded"
             if (previewOnly) {
                 candidates += "https://www.google.com/maps/search/?api=1&query=$lat,$lng"
                 candidates += "https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving"
@@ -236,7 +238,6 @@ class NavigationManager(private val context: Context) {
                 candidates += "https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving"
                 candidates += "https://www.google.com/maps/search/?api=1&query=$lat,$lng"
             }
-            candidates += "vietmaplive://navigate?lat=$lat&lng=$lng&name=$encoded"
             navLog("Vietmap geocode ok: $destination -> $lat,$lng")
         }
         candidates += "https://www.google.com/maps/search/?api=1&query=$encoded"
