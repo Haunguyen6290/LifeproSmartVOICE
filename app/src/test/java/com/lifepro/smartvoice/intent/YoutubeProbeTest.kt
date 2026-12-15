@@ -92,4 +92,17 @@ class YoutubeProbeTest {
         assertEquals(VoiceIntent.SearchYoutube("Lạc Trôi", true, "mvtube"), rule.parse("nghe Lạc Trôi em vi túp"))
         assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", false, "mvtube"), rule.parse("tìm Sơn Tùng trên mờ vê túp"))
     }
+
+    @Test fun mvtube_khongQuangCao() {
+        assertEquals(VoiceIntent.OpenApp("mvtube"), rule.parse("mở youtube không quảng cáo"))
+        assertEquals(VoiceIntent.OpenApp("mvtube"), rule.parse("vào youtube không quảng cáo"))
+        assertEquals(VoiceIntent.OpenApp("mvtube"), rule.parse("mở nhạc không quảng cáo"))
+        assertEquals(VoiceIntent.OpenApp("mvtube"), rule.parse("mở không quảng cáo"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", true, "mvtube"), rule.parse("mở nhạc Sơn Tùng không quảng cáo"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", true, "mvtube"), rule.parse("mở Sơn Tùng trên youtube không quảng cáo"))
+        assertEquals(VoiceIntent.SearchYoutube("nhạc vàng", true, "mvtube"), rule.parse("phát nhạc vàng không quảng cáo"))
+        assertEquals(VoiceIntent.SearchYoutube("Đen Vâu", true, "mvtube"), rule.parse("nghe Đen Vâu không quảng cáo"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", true, "mvtube"), rule.parse("mở youtube không quảng cáo Sơn Tùng"))
+        assertEquals(VoiceIntent.SearchYoutube("Sơn Tùng", false, "mvtube"), rule.parse("tìm Sơn Tùng trên youtube không quảng cáo"))
+    }
 }

@@ -127,7 +127,7 @@ object AppRegistry {
     }
     private fun isMvtube(n: String): Boolean {
         val s = n.trim()
-        if (s in setOf("mvtube", "mv tube", "mv tup", "mv túp")) return true
+        if (s in setOf("mvtube", "mv tube", "mv tup", "mv túp", "không quảng cáo", "khong quang cao", "youtube không quảng cáo", "youtube khong quang cao")) return true
         if (Regex("""^(?:mo|mờ)\s*(?:ve|vê|về|v)\s*(?:tube|tub|tup|túp|tiup|tuyp)$""").matches(s)) return true
         if (Regex("""^(?:em|m)\s*(?:vi|vì|ve|vê)\s*(?:tube|tub|tup|túp|tiup|tuyp)$""").matches(s)) return true
         return false

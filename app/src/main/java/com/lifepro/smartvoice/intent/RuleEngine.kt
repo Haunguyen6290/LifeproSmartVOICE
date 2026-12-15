@@ -49,9 +49,10 @@ class RuleEngine {
     // V2.6.5: STT hay nghe nhầm "YouTube" -> "du túp", "diu túp", "giu túp", "you tub"... Đưa hết về "youtube".
     private val YT_MISHEARD = Regex("""\b(?:you|yu|iu|diu|du|giu|ziu|dziu)\s*(?:tube|tub|tup|tuyp|tiup|tiub|túp|típ)(?:\s*bo)?\b""", RegexOption.IGNORE_CASE)
 
-    // V3.0.2: STT hay nghe "MVtube" -> "mờ vê túp", "em vi túp", "mv tube", "mờ về túp"... Đưa hết về "mvtube".
+    // V3.0.2 + V3.0.3: STT hay nghe "MVtube" -> "mờ vê túp", "em vi túp", "mv tube"...
+    // và từ khóa thuần Việt: "(youtube) không quảng cáo" / "ko quảng cáo" -> đưa hết về "mvtube".
     private val MVTUBE_MISHEARD = Regex(
-        """\b(?:mv|m\s*v|mo\s*ve|em\s*vi|em\s*ve|m\s*vi)\s*(?:tube|tub|tup|tuyp|tiup|tiub|tip)\b""",
+        """\b(?:(?:youtube\s+)?(?:khong|ko)\s+quan[g]?\s*cao|(?:mv|m\s*v|mo\s*ve|em\s*vi|em\s*ve|m\s*vi)\s*(?:tube|tub|tup|tuyp|tiup|tiub|tip))\b""",
         RegexOption.IGNORE_CASE
     )
 
@@ -79,7 +80,8 @@ class RuleEngine {
     fun parse(raw: String): VoiceIntent? {
         // V2.6.5: bỏ lời lịch sự "cho tôi/giúp tôi/hãy" trước động từ nghe/xem/mở... (xét trên câu CÓ dấu).
         // Nếu không, bản không dấu "cho toi nghe X" bị regex dẫn đường hiểu thành "chở tới nghe X".
-        val collapsed = normalizeYoutube(normalizeMvtube(raw.trim().replace(WS_REGEX, " ")))
+        // Chạy normalizeYoutube trước để "du túp không quảng cáo" -> "youtube không quảng cáo" -> "mvtube".
+        val collapsed = normalizeMvtube(normalizeYoutube(raw.trim().replace(WS_REGEX, " ")))
             .replace(Regex("""^(?:(?:cho tôi|giúp tôi|hãy)\s+)+(?=(?:nghe|xem|mở|bật|phát|tìm)\s)""", RegexOption.IGNORE_CASE), "")
         if (collapsed.isEmpty()) return null
         fun rx(p: String) = Regex(p, RegexOption.IGNORE_CASE)
@@ -282,9 +284,14 @@ class RuleEngine {
         var keyword = listOf(cleanBefore, cleanAfter).filter { it.isNotEmpty() }.joinToString(" ").trim()
         keyword = keyword.replace(tailRx, "").trim()
         val verbOnly = Regex("^(mở|mo|bật|bat|phát|phat|nghe|tìm|tim|xem|vào|vao|lên|len|cho tôi|cho toi)$", RegexOption.IGNORE_CASE)
-        if (keyword.isEmpty() || keyword.length < 2 || verbOnly.matches(keyword)) return VoiceIntent.OpenApp("mvtube")
+        val mediaOnly = setOf("nhac", "video", "clip", "bai hat", "bai")
+        if (keyword.isEmpty() || keyword.length < 2 || verbOnly.matches(keyword) || deaccent(keyword).lowercase() in mediaOnly) {
+            return VoiceIntent.OpenApp("mvtube")
+        }
         keyword = youtubeStripMusicSmart(keyword)
-        if (keyword.isEmpty() || keyword.length < 2 || verbOnly.matches(keyword)) return VoiceIntent.OpenApp("mvtube")
+        if (keyword.isEmpty() || keyword.length < 2 || verbOnly.matches(keyword) || deaccent(keyword).lowercase() in mediaOnly) {
+            return VoiceIntent.OpenApp("mvtube")
+        }
         val k = deaccent(t).lowercase().trim()
         val isSearchOnly = k.startsWith("tim ") || k.startsWith("kiem ") || k.contains("mvtube tim ")
         return VoiceIntent.SearchYoutube(keyword, autoPlay = !isSearchOnly, appId = "mvtube")
