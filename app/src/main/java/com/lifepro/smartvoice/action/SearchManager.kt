@@ -115,10 +115,13 @@ class SearchManager(private val context: Context) {
             return if (explicit) ActionResult.Failure("NOT_INSTALLED:MVtube") else null
         }
         val action = if (autoPlay) MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH else Intent.ACTION_SEARCH
+        // MVtube MainActivity đưa ACTION_SEARCH qua VietnameseVoiceParser: cần tiền tố "tìm " để nhảy đúng CarTab.SEARCH
+        // (vẫn giữ nhạc đang phát ở mini-player, không tạm dừng).
+        val mvQuery = if (autoPlay) query else "tìm $query"
         return try {
             val i = Intent(action).apply {
                 setPackage(mvPkg)
-                putExtra(AndroidSearchManager.QUERY, query)
+                putExtra(AndroidSearchManager.QUERY, mvQuery)
                 if (autoPlay) putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
