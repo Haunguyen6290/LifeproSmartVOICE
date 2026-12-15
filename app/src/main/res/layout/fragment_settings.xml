@@ -296,12 +296,20 @@
             android:text="@string/settings_place_reset"
             style="@style/Widget.Material3.Button.OutlinedButton" />
 
+        <!-- V3.0.4: mở nhanh Cài đặt Hỗ trợ tiếp cận (bật quyền cho Vietmap Live) -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnOpenAccessibility"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="Bật Hỗ trợ tiếp cận (Vietmap Live)" />
+
         <!-- V2.6.6: màn thử link Vietmap / Gofa -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTestNavApps"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="12dp"
             android:text="Thử Vietmap / Gofa" />
 
         <!-- Nút Debug Telemetry -->

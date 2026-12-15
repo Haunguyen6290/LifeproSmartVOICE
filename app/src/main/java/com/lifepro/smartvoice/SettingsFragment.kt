@@ -176,6 +176,15 @@ class SettingsFragment : Fragment() {
             Toast.makeText(requireContext(), r.toString(), Toast.LENGTH_SHORT).show()
         }
 
+        // V3.0.4: mở nhanh Cài đặt Hỗ trợ tiếp cận (Accessibility)
+        binding.btnOpenAccessibility.setOnClickListener {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            } catch (e: Exception) {
+                Toast.makeText(requireContext(), "Không mở được Hỗ trợ tiếp cận: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         // V2.6.6: màn thử link Vietmap / Gofa
         binding.btnTestNavApps.setOnClickListener {
             try {

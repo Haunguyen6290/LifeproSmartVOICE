@@ -43,7 +43,10 @@ object VietmapAutomator {
         var stepChangedAt: Long = startedAt,
         var seenVietmap: Boolean = false,
         var lastActionAt: Long = 0L,
-        var dumpedUi: Boolean = false
+        var dumpedFind: Boolean = false,
+        var dumpedInput: Boolean = false,
+        var dumpedPick: Boolean = false,
+        var dumpedGo: Boolean = false
     )
 
     @Volatile
@@ -132,8 +135,8 @@ object VietmapAutomator {
         val roots = getVietmapRoots(service, task.pkg)
         if (roots.isEmpty()) {
             val activePkg = try { service.rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null }
-            if (activePkg == null && !task.dumpedUi && now - task.startedAt > 2500L) {
-                task.dumpedUi = true
+            if (activePkg == null && !task.dumpedFind && now - task.startedAt > 2500L) {
+                task.dumpedFind = true
                 log("rootInActiveWindow=null (hãy tắt rồi bật lại Trợ năng Lifepro SmartVOICE!)")
             } else if (activePkg != null && activePkg != task.pkg && task.seenVietmap && activePkg != service.packageName) {
                 cancel("người dùng đã rời Vietmap sang $activePkg")
@@ -144,6 +147,7 @@ object VietmapAutomator {
         task.seenVietmap = true
         task.lastActionAt = now
 
+        val rootBounds = Rect().also { roots.first().getBoundsInScreen(it) }
         val nodes = ArrayList<AccessibilityNodeInfo>(96)
         for (r in roots) {
             collectNodes(r, nodes, maxNodes = 200)
@@ -171,14 +175,15 @@ object VietmapAutomator {
                     handleInputText(task, edit, now)
                     return
                 }
-                val searchBtn = findSearchTrigger(nodes)
+                val searchBtn = findSearchTrigger(nodes, rootBounds)
                 if (searchBtn != null && clickNodeOrParent(searchBtn)) {
-                    log("đã bấm ô tìm kiếm: \"${nodeLabel(searchBtn)}\" id=${searchBtn.viewIdResourceName}")
+                    val r = Rect().also { searchBtn.getBoundsInScreen(it) }
+                    log("đã bấm ô tìm kiếm: \"${nodeLabel(searchBtn)}\" [${r.left},${r.top},${r.right},${r.bottom}]")
                     task.step = Step.INPUT_TEXT
                     task.stepChangedAt = now
-                } else if (!task.dumpedUi && now - task.startedAt >= 2200L) {
-                    task.dumpedUi = true
-                    dumpNodesForDebug(nodes)
+                } else if (!task.dumpedFind && now - task.startedAt >= 2200L) {
+                    task.dumpedFind = true
+                    dumpNodesForDebug("FIND", nodes)
                 }
             }
 
@@ -187,7 +192,11 @@ object VietmapAutomator {
                 if (edit != null) {
                     handleInputText(task, edit, now)
                 } else if (now - task.stepChangedAt > 2200L) {
-                    val searchBtn = findSearchTrigger(nodes)
+                    if (!task.dumpedInput) {
+                        task.dumpedInput = true
+                        dumpNodesForDebug("INPUT", nodes)
+                    }
+                    val searchBtn = findSearchTrigger(nodes, rootBounds)
                     if (searchBtn != null && clickNodeOrParent(searchBtn)) {
                         log("thử bấm lại ô tìm kiếm")
                         task.stepChangedAt = now
@@ -208,6 +217,9 @@ object VietmapAutomator {
                         task.step = Step.CLICK_GO
                         task.stepChangedAt = now
                     }
+                } else if (!task.dumpedPick && now - task.stepChangedAt >= 3000L) {
+                    task.dumpedPick = true
+                    dumpNodesForDebug("PICK", nodes)
                 }
             }
 
@@ -217,6 +229,9 @@ object VietmapAutomator {
                 if (goNode != null && clickNodeOrParent(goNode)) {
                     log("đã bấm nút dẫn đường: \"${nodeLabel(goNode)}\"")
                     cancel("hoàn tất")
+                } else if (!task.dumpedGo && now - task.stepChangedAt >= 3000L) {
+                    task.dumpedGo = true
+                    dumpNodesForDebug("GO", nodes)
                 }
             }
         }
@@ -283,7 +298,7 @@ object VietmapAutomator {
         return n.isEditable || cls.contains("EditText", ignoreCase = true)
     }
 
-    private fun findSearchTrigger(nodes: List<AccessibilityNodeInfo>): AccessibilityNodeInfo? {
+    private fun findSearchTrigger(nodes: List<AccessibilityNodeInfo>, rootBounds: Rect): AccessibilityNodeInfo? {
         // 1. Theo nhãn chữ/mô tả (kể cả multi-line trên Flutter)
         for (n in nodes) {
             if (!n.isVisibleToUser) continue
@@ -297,6 +312,28 @@ object VietmapAutomator {
             if ("search" in id || "find" in id || "dest" in id || "address" in id || "query" in id) {
                 return n
             }
+        }
+        // 3. V3.0.4: Vietmap Live (Flutter) màn bản đồ chính có 2 icon vuông không nhãn ở góc dưới-trái:
+        //    [trái nhất] = Menu (≡), [thứ 2 từ trái sang] = Kính lúp tìm kiếm (🔍).
+        val screenW = rootBounds.width().takeIf { it > 0 } ?: 1000
+        val screenH = rootBounds.height().takeIf { it > 0 } ?: 600
+        val bottomThreshold = rootBounds.top + (screenH * 0.65f).toInt()
+        val leftMax = rootBounds.left + (screenW * 0.35f).toInt()
+
+        val bottomLeftIcons = nodes.mapNotNull { n ->
+            if (!n.isVisibleToUser || !n.isClickable || nodeLabel(n).isNotEmpty()) return@mapNotNull null
+            val r = Rect().also { n.getBoundsInScreen(it) }
+            val w = r.width()
+            val h = r.height()
+            if (w !in 32..200 || h !in 32..200) return@mapNotNull null
+            val ratio = w.toFloat() / h.toFloat()
+            if (ratio < 0.7f || ratio > 1.4f) return@mapNotNull null
+            if (r.top < bottomThreshold || r.left > leftMax) return@mapNotNull null
+            n to r
+        }.sortedBy { it.second.left }
+
+        if (bottomLeftIcons.size >= 2) {
+            return bottomLeftIcons[1].first
         }
         return null
     }
@@ -353,7 +390,7 @@ object VietmapAutomator {
         return null
     }
 
-    private fun dumpNodesForDebug(nodes: List<AccessibilityNodeInfo>) {
+    private fun dumpNodesForDebug(stage: String, nodes: List<AccessibilityNodeInfo>) {
         val summary = nodes
             .filter { it.isVisibleToUser && (it.isClickable || nodeLabel(it).isNotEmpty() || !it.viewIdResourceName.isNullOrEmpty()) }
             .take(18)
@@ -364,7 +401,7 @@ object VietmapAutomator {
                 val r = Rect().also { n.getBoundsInScreen(it) }
                 "$cls(id=$id,txt='$lbl',clk=${n.isClickable},[${r.left},${r.top},${r.right},${r.bottom}])"
             }
-        log("UI Vietmap (${nodes.size} nodes): $summary")
+        log("UI[$stage] (${nodes.size} nodes): $summary")
     }
 
     private fun clickNodeOrParent(node: AccessibilityNodeInfo): Boolean {

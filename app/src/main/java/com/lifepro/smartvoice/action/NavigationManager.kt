@@ -230,12 +230,13 @@ class NavigationManager(private val context: Context) {
         val candidates = mutableListOf<String>()
         if (coords != null) {
             val (lat, lng) = coords
+            candidates += "vietmaplive://navigate?lat=$lat&lng=$lng&name=$encoded"
             candidates += "geo:$lat,$lng?q=$lat,$lng($encoded)"
             candidates += "https://maps.vietmap.vn/?query=$lat,$lng"
             navLog("Vietmap geocode ok: $destination -> $lat,$lng")
         }
-        candidates += "vietmap://search?q=$encoded"
         candidates += "vietmaplive://search?q=$encoded"
+        candidates += "vietmap://search?q=$encoded"
         candidates += "geo:0,0?q=$encoded"
 
         for (uri in candidates) {
