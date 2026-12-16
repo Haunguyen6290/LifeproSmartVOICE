@@ -1,8 +1,6 @@
 package com.lifepro.smartvoice
 
-import android.content.Intent
 import android.os.Bundle
-import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -11,7 +9,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.lifepro.smartvoice.assistant.AssistantRoleHelper
-import com.lifepro.smartvoice.assistant.VoiceAccessibilityService
 import com.lifepro.smartvoice.databinding.FragmentSettingsBinding
 import com.lifepro.smartvoice.settings.SmartVoiceSettings
 import com.lifepro.smartvoice.telemetry.AppUpdater
@@ -150,13 +147,6 @@ class SettingsFragment : Fragment() {
                 activity?.let { act -> AssistantRoleHelper.requestRole(act, roleLauncher) }
             }
         }
-        binding.btnOpenAccessibility.setOnClickListener {
-            try {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            } catch (e: Exception) {
-                Toast.makeText(requireContext(), "Không mở được Hỗ trợ tiếp cận: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
-        }
 
         // Kiểm tra cập nhật OTA
         binding.btnCheckUpdate.setOnClickListener {
@@ -167,31 +157,12 @@ class SettingsFragment : Fragment() {
         }
     }
 
-    private fun isAccessibilityEnabled(): Boolean {
-        return try {
-            val enabled = Settings.Secure.getString(
-                requireContext().contentResolver,
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-            ) ?: return false
-            val target = "${requireContext().packageName}/${VoiceAccessibilityService::class.java.name}"
-            val shortTarget = "${requireContext().packageName}/.assistant.VoiceAccessibilityService"
-            enabled.contains(target, ignoreCase = true) || enabled.contains(shortTarget, ignoreCase = true)
-        } catch (_: Exception) {
-            false
-        }
-    }
-
     private fun refreshPermissionCards() {
         val b = _binding ?: return
         val isDefault = try { AssistantRoleHelper.isAssistantDefault(requireContext()) } catch (_: Exception) { false }
         b.tvAssistantPermanentStatus.text = if (isDefault) "● Đã chọn làm mặc định" else "● Chưa chọn (bấm phím vô-lăng có thể ra Gemini)"
         b.tvAssistantPermanentStatus.setTextColor(if (isDefault) 0xFF2E7D32.toInt() else 0xFFC62828.toInt())
         b.btnAssistantPermanent.text = if (isDefault) "Cài đặt" else "Thiết lập"
-
-        val a11yOn = isAccessibilityEnabled()
-        b.tvAccessibilityStatus.text = if (a11yOn) "● Đang bật" else "● Đang tắt (chỉ cần khi dùng dự phòng)"
-        b.tvAccessibilityStatus.setTextColor(if (a11yOn) 0xFF2E7D32.toInt() else 0xFF64748B.toInt())
-        b.btnOpenAccessibility.text = if (a11yOn) "Cài đặt" else "Bật"
     }
 
     private fun updateTtsStatus() {

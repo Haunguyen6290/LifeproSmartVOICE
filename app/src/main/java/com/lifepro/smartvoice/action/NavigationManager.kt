@@ -5,7 +5,6 @@ import android.content.Intent
 import android.location.Geocoder
 import android.net.Uri
 import com.lifepro.smartvoice.apps.AppRegistry
-import com.lifepro.smartvoice.assistant.VietmapAutomator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -212,10 +211,10 @@ class NavigationManager(private val context: Context) {
     }
 
     /**
-     * Vietmap Live (2 tầng):
-     * - Tầng 1: Geocode tọa độ (nếu có) + bắn deep link ưu tiên tọa độ/tên vào đúng package Vietmap.
-     * - Tầng 2: Kích hoạt VietmapAutomator (qua VoiceAccessibilityService) để nếu Vietmap chỉ mở màn hình chính
-     *   hoặc dừng ở màn xem trước thì tự tìm, chọn kết quả đầu và bấm "Đi ngay / Bắt đầu".
+     * Vietmap Live (V3.1.5):
+     * - Geocode tọa độ (Android Geocoder + fallback Nominatim + cache RAM)
+     * - Bắn thẳng deep link vietmaplive://companion/navigation?lat=...&lng=...&long=...&poiName=...
+     *   (không cần Hỗ trợ tiếp cận / Accessibility).
      */
     private fun launchVietmapLive(
         destination: String,
@@ -226,9 +225,6 @@ class NavigationManager(private val context: Context) {
             ?: return ActionResult.Failure("NOT_INSTALLED:Vietmap Live")
         val encoded = Uri.encode(destination)
 
-        // V3.1.1: Dùng đúng deep link chính thức của Vietmap Live (vn.vietmap.live) mà Kiki Auto sử dụng:
-        // vietmaplive://companion/navigation?lat=...&lng=...&long=...&poiName=...
-        // -> Nhảy thẳng vào dẫn đường, không hiện hộp thoại "Thông tin chia sẻ", không cần bật Trợ năng!
         val candidates = mutableListOf<String>()
         if (coords != null) {
             val (lat, lng) = coords
@@ -252,23 +248,19 @@ class NavigationManager(private val context: Context) {
                     setPackage(pkg)
                 }
                 startForeground(i)
-                // Bật auto-pilot chế độ deepLinkSent=true (đợi 3.5s cho Vietmap tính lộ trình, chỉ bấm "Đi ngay" sớm)
-                VietmapAutomator.start(pkg, destination, previewOnly, deepLinkSent = true)
                 navLog("Vietmap mở uri=$uri pkg=$pkg")
                 releaseOverlayLater()
                 return ActionResult.Success
             } catch (_: Exception) {}
         }
 
-        // Nếu mọi URI đều không được nhận bởi package, mở thẳng app để VietmapAutomator tự gõ tìm kiếm
         try {
             val launch = appContext.packageManager.getLaunchIntentForPackage(pkg)?.apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             if (launch != null) {
                 startForeground(launch)
-                VietmapAutomator.start(pkg, destination, previewOnly, deepLinkSent = false)
-                navLog("Vietmap mở launcher pkg=$pkg (auto-nav sẽ nhập điểm đến)")
+                navLog("Vietmap mở launcher pkg=$pkg")
                 releaseOverlayLater()
                 return ActionResult.Success
             }
@@ -276,7 +268,6 @@ class NavigationManager(private val context: Context) {
             navLog("Vietmap mở launcher lỗi: ${e.message}")
         }
 
-        VietmapAutomator.cancel("không mở được Vietmap")
         releaseOverlayLater()
         return ActionResult.Failure("NAV_FAILED")
     }
