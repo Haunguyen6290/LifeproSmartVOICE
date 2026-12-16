@@ -11,9 +11,13 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { this.load(it) }
 }
 fun cfg(prop: String, env: String, default: String = ""): String =
-    localProps.getProperty(prop)?.takeIf { it.isNotBlank() }
+    (localProps.getProperty(prop)?.takeIf { it.isNotBlank() }
         ?: System.getenv(env)?.takeIf { it.isNotBlank() }
-        ?: default
+        ?: default)
+        .replace("\r", "")
+        .replace("\n", "")
+        .trim()
+        .removeSurrounding("\"")
 
 android {
     namespace = "com.lifepro.smartvoice"
@@ -30,8 +34,8 @@ android {
         applicationId = "com.lifepro.smartvoice"
         minSdk = 28
         targetSdk = 34
-        versionCode = 312
-        versionName = "3.1.2"
+        versionCode = 313
+        versionName = "3.1.3"
         buildConfigField("String", "SUPABASE_URL", "\"${cfg("supabase.url", "SUPABASE_URL", "https://kibxnlhgdprkevqnbtfy.supabase.co")}\"")
         buildConfigField("String", "SUPABASE_KEY", "\"${cfg("supabase.key", "SUPABASE_KEY")}\"")
     }
