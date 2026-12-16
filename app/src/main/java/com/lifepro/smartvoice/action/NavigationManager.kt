@@ -21,6 +21,8 @@ class NavigationManager(private val context: Context) {
         // Android chỉ kéo task cũ lên và NUỐT intent mới -> Maps mở ra nhưng không nhận điểm đến.
         private const val MAPS_FLAGS = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         private const val TAG = "SmartVoiceNav"
+        private const val GEOCODE_TIMEOUT_MS = 4000L
+        private val geocodeCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Double, Double>>()
     }
 
     /** Phiên bản suspend dùng từ ActionRouterImpl: hỗ trợ geocode tọa độ cho Vietmap Live không block Main thread. */
@@ -33,7 +35,7 @@ class NavigationManager(private val context: Context) {
         } catch (_: Exception) { null }
         val target = AppRegistry.findNavigationApp(effectiveAppId)
         if (target?.id == "vietmapLive") {
-            val coords = withTimeoutOrNull(1500L) { geocodeVietnam(destination) }
+            val coords = withTimeoutOrNull(GEOCODE_TIMEOUT_MS) { geocodeVietnam(destination) }
             return launchVietmapLive(destination, previewOnly, coords)
         }
         return navigate(destination, effectiveAppId, origin, previewOnly)
@@ -281,19 +283,60 @@ class NavigationManager(private val context: Context) {
 
     @Suppress("DEPRECATION")
     private suspend fun geocodeVietnam(destination: String): Pair<Double, Double>? = withContext(Dispatchers.IO) {
-        try {
-            if (!Geocoder.isPresent()) return@withContext null
-            val geocoder = Geocoder(appContext, Locale("vi", "VN"))
-            val query = if ("việt nam" in destination.lowercase() || "viet nam" in destination.lowercase()) {
-                destination
-            } else {
-                "$destination, Việt Nam"
-            }
-            val list = geocoder.getFromLocationName(query, 1)
-            val first = list?.firstOrNull() ?: return@withContext null
-            first.latitude to first.longitude
-        } catch (_: Exception) {
-            null
+        val cacheKey = destination.trim().lowercase(Locale.ROOT)
+        geocodeCache[cacheKey]?.let { return@withContext it }
+
+        val query = if ("việt nam" in cacheKey || "viet nam" in cacheKey) {
+            destination.trim()
+        } else {
+            "${destination.trim()}, Việt Nam"
         }
+
+        // 1. Android Geocoder (ưu tiên)
+        try {
+            if (Geocoder.isPresent()) {
+                val geocoder = Geocoder(appContext, Locale("vi", "VN"))
+                val list = geocoder.getFromLocationName(query, 1)
+                val first = list?.firstOrNull()
+                if (first != null) {
+                    val res = first.latitude to first.longitude
+                    geocodeCache[cacheKey] = res
+                    return@withContext res
+                }
+            }
+        } catch (_: Exception) {}
+
+        // 2. Fallback OpenStreetMap Nominatim (phòng box chậm/lỗi Google Geocoder)
+        var conn: java.net.HttpURLConnection? = null
+        try {
+            val url = java.net.URL(
+                "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=vn&q=${Uri.encode(destination.trim())}"
+            )
+            conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 2500
+                readTimeout = 2500
+                setRequestProperty("User-Agent", "LifeproSmartVOICE/3.1")
+                setRequestProperty("Accept-Language", "vi-VN,vi;q=0.9")
+            }
+            if (conn.responseCode in 200..299) {
+                val body = conn.inputStream.bufferedReader().readText()
+                val arr = org.json.JSONArray(body)
+                if (arr.length() > 0) {
+                    val obj = arr.getJSONObject(0)
+                    val lat = obj.optString("lat").toDoubleOrNull()
+                    val lon = obj.optString("lon").toDoubleOrNull()
+                    if (lat != null && lon != null) {
+                        val res = lat to lon
+                        geocodeCache[cacheKey] = res
+                        return@withContext res
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        } finally {
+            try { conn?.disconnect() } catch (_: Exception) {}
+        }
+        null
     }
 }
