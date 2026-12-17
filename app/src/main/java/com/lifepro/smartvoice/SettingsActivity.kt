@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+    private var splashTimerStarted = false
     private var splashDismissed = false
     private val splashHideRunnable = Runnable { dismissSplash() }
 
@@ -71,10 +72,27 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (!splashDismissed && !splashTimerStarted && binding.splashOverlay.visibility == View.VISIBLE) {
+            // Đợi cửa sổ vẽ xong khung hình đầu tiên rồi mới bắt đầu đếm đủ 1.5s thực tế
+            window.decorView.post {
+                binding.splashOverlay.postOnAnimation {
+                    startSplashTimer()
+                }
+            }
+        }
+    }
+
     private fun showSplash() {
         binding.splashOverlay.visibility = View.VISIBLE
         binding.splashOverlay.alpha = 1f
         binding.splashOverlay.setOnClickListener { dismissSplash() }
+    }
+
+    private fun startSplashTimer() {
+        if (splashTimerStarted || splashDismissed || isFinishing || isDestroyed) return
+        splashTimerStarted = true
         binding.splashOverlay.postDelayed(splashHideRunnable, SPLASH_DURATION_MS)
     }
 
@@ -102,7 +120,7 @@ class SettingsActivity : AppCompatActivity() {
 
     companion object {
         private const val SPLASH_DURATION_MS = 1500L
-        private const val SPLASH_FADE_MS = 350L
+        private const val SPLASH_FADE_MS = 400L
     }
 
     private fun tryStartVoiceService() {
