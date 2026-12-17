@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -25,6 +26,8 @@ import kotlinx.coroutines.launch
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+    private var splashDismissed = false
+    private val splashHideRunnable = Runnable { dismissSplash() }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -48,7 +51,13 @@ class SettingsActivity : AppCompatActivity() {
                 else -> "Kỹ thuật"
             }
         }.attach()
-        requestRuntimePermissions()
+
+        if (savedInstanceState == null) {
+            showSplash()
+        } else {
+            splashDismissed = true
+            requestRuntimePermissions()
+        }
 
         lifecycleScope.launch {
             try {
@@ -60,6 +69,40 @@ class SettingsActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || granted(Manifest.permission.POST_NOTIFICATIONS)) {
             tryStartVoiceService()
         }
+    }
+
+    private fun showSplash() {
+        binding.splashOverlay.visibility = View.VISIBLE
+        binding.splashOverlay.alpha = 1f
+        binding.splashOverlay.setOnClickListener { dismissSplash() }
+        binding.splashOverlay.postDelayed(splashHideRunnable, SPLASH_DURATION_MS)
+    }
+
+    private fun dismissSplash() {
+        if (splashDismissed) return
+        splashDismissed = true
+        binding.splashOverlay.removeCallbacks(splashHideRunnable)
+        binding.splashOverlay.animate()
+            .alpha(0f)
+            .setDuration(SPLASH_FADE_MS)
+            .withEndAction {
+                if (!isFinishing && !isDestroyed) {
+                    binding.splashOverlay.visibility = View.GONE
+                    requestRuntimePermissions()
+                }
+            }
+            .start()
+    }
+
+    override fun onDestroy() {
+        binding.splashOverlay.removeCallbacks(splashHideRunnable)
+        binding.splashOverlay.animate().cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val SPLASH_DURATION_MS = 1500L
+        private const val SPLASH_FADE_MS = 350L
     }
 
     private fun tryStartVoiceService() {
