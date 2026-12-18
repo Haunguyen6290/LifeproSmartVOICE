@@ -61,8 +61,9 @@ class MainActivity : Activity() {
         if (VoiceDispatcher.isShowing()) {
             try { TriggerSignals.record("MainActivity", "voice đang hiện -> bỏ qua") } catch (_: Exception) {}
         } else {
-            try { TriggerSignals.record("MainActivity", "phím vô-lăng -> mở voice") } catch (_: Exception) {}
-            try { VoiceDispatcher.request(this, "nullIntent") } catch (_: Exception) {}
+            val source = if (act != "null") act.substringAfterLast('.') else "nullIntent"
+            try { TriggerSignals.record("MainActivity", "phím vô-lăng ($source) -> mở voice") } catch (_: Exception) {}
+            try { VoiceDispatcher.request(this, source) } catch (_: Exception) {}
         }
         close()
     }
