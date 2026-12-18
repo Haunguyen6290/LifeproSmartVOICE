@@ -58,10 +58,10 @@ class MainActivity : Activity() {
             if (!done) { close(); return }
         }
 
-        if (VoiceDispatcher.isShowing()) {
+        if (VoiceDispatcher.isShowing() && !com.lifepro.smartvoice.assistant.VoiceOverlayManager.isClosing()) {
             try { TriggerSignals.record("MainActivity", "voice đang hiện -> bỏ qua") } catch (_: Exception) {}
         } else {
-            val source = if (act != "null") act.substringAfterLast('.') else "nullIntent"
+            val source = act.takeIf { it.isNotBlank() && it != "null" }?.substringAfterLast('.') ?: "nullIntent"
             try { TriggerSignals.record("MainActivity", "phím vô-lăng ($source) -> mở voice") } catch (_: Exception) {}
             try { VoiceDispatcher.request(this, source) } catch (_: Exception) {}
         }

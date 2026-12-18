@@ -16,6 +16,8 @@ import kotlin.coroutines.resume
 class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEngine {
 
     private var recognizer: SpeechRecognizer? = null
+    private var boundExplicitComponent: ComponentName? = null
+    private val failedComponents = LinkedHashSet<String>()
     private var listening = false
     private var needsRecreate = false
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -61,10 +63,17 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
         // Tắt loa tạm thời để tránh tiếng nhạc/radio nhảy vào micro
         com.lifepro.smartvoice.audio.AudioDucker.duck(context)
 
+        // V3.1.10: nếu warmRecognizer trước đó bind mặc định (chưa gắn ComponentName) nhưng khách vừa
+        // đổi "Nhận dạng giọng nói mặc định" sang SmartVOICE, ép tạo lại ngay từ lần bấm đầu tiên.
+        if (recognizer != null && boundExplicitComponent == null && shouldBypassDefaultRecognizer(context.applicationContext)) {
+            needsRecreate = true
+        }
+
         // V3.0: giữ lại SpeechRecognizer đang nóng nếu còn khỏe; chỉ hủy & tạo lại khi bị lỗi phiên trước
         if (needsRecreate) {
             try { recognizer?.destroy() } catch (_: Exception) {}
             recognizer = null
+            boundExplicitComponent = null
             needsRecreate = false
         } else if (listening) {
             try { recognizer?.cancel() } catch (_: Exception) {}
@@ -128,8 +137,13 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
             stableRunnable = r
             mainHandler.postDelayed(r, SpeechRecognizerEngine.SILENCE_COMPLETE_MS + 80)
         }
-        val sr = recognizer ?: createSafeSpeechRecognizer().also {
+        val sr = recognizer ?: createSafeSpeechRecognizer()?.also {
             recognizer = it
+        }
+        if (sr == null) {
+            com.lifepro.smartvoice.audio.AudioDucker.unduck(context)
+            cont.resume(SpeechResult.Error(-1, "Thiết bị chưa có bộ nhận diện giọng nói Google"))
+            return@suspendCancellableCoroutine
         }
         sr.setRecognitionListener(createListener(
             onReady = { try { onReady?.invoke() } catch (_: Exception) {} },
@@ -170,51 +184,81 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
     }
 
     /**
-     * V3.1.9: Tránh lỗi tự trỏ vào stub LifeproVoiceRecognitionService (trả ERROR_CLIENT ngay sau 0.1s)
+     * V3.1.10: Tránh lỗi tự trỏ vào stub LifeproVoiceRecognitionService (trả ERROR_CLIENT ngay sau 0.1s)
      * khi người dùng chọn Lifepro SmartVOICE làm "Nhận dạng giọng nói mặc định" trên box.
+     * Lọc exported & enabled, bọc try/catch và tự fallback sang ứng viên kế tiếp nếu lỗi.
      */
-    private fun createSafeSpeechRecognizer(): SpeechRecognizer {
+    private fun createSafeSpeechRecognizer(): SpeechRecognizer? {
         val appCtx = context.applicationContext
-        val defaultRec = try {
-            Settings.Secure.getString(appCtx.contentResolver, "voice_recognition_service").orEmpty()
-        } catch (_: Exception) { "" }
+        val defaultRec = readDefaultRecognitionService(appCtx)
+        val isSelf = isSelfRecognitionService(appCtx.packageName, defaultRec)
 
-        if (defaultRec.isNotBlank() && !defaultRec.startsWith("${appCtx.packageName}/")) {
-            return SpeechRecognizer.createSpeechRecognizer(appCtx)
+        if (defaultRec.isNotBlank() && !isSelf && failedComponents.isEmpty()) {
+            boundExplicitComponent = null
+            return try {
+                SpeechRecognizer.createSpeechRecognizer(appCtx)
+            } catch (_: Exception) {
+                null
+            }
         }
 
-        val component = findBestExternalRecognitionService(appCtx)
-        if (component != null) {
+        val candidates = queryExternalRecognitionServices(appCtx)
+        val tried = LinkedHashSet<String>(failedComponents)
+        while (true) {
+            val chosen = selectExternalService(appCtx.packageName, candidates, tried) ?: break
+            val comp = ComponentName(chosen.packageName, chosen.className)
+            val key = chosen.componentKey
             try {
-                TriggerSignals.record("Speech", "tránh tự gọi stub -> dùng ${component.flattenToShortString()}")
-            } catch (_: Exception) {}
-            return SpeechRecognizer.createSpeechRecognizer(appCtx, component)
+                val created = SpeechRecognizer.createSpeechRecognizer(appCtx, comp)
+                boundExplicitComponent = comp
+                val reason = if (isSelf) "tránh tự gọi stub" else "default rỗng/fallback"
+                try { TriggerSignals.record("Speech", "$reason -> dùng ${comp.flattenToShortString()}") } catch (_: Exception) {}
+                return created
+            } catch (e: Exception) {
+                tried.add(key)
+                failedComponents.add(key)
+                try { TriggerSignals.record("Speech", "bind ${comp.flattenToShortString()} lỗi: ${e.message}") } catch (_: Exception) {}
+            }
         }
-        return SpeechRecognizer.createSpeechRecognizer(appCtx)
-    }
 
-    private fun findBestExternalRecognitionService(ctx: Context): ComponentName? {
+        // Nếu đang trỏ vào chính stub Lifepro mà không còn engine ngoài nào -> báo không khả dụng thay vì tự gọi stub
+        if (isSelf) {
+            try { TriggerSignals.record("Speech", "CẢNH BÁO: chỉ có stub Lifepro, máy thiếu Google Speech") } catch (_: Exception) {}
+            boundExplicitComponent = null
+            return null
+        }
+        boundExplicitComponent = null
         return try {
-            val services = ctx.packageManager.queryIntentServices(
-                Intent(RecognitionService.SERVICE_INTERFACE),
-                0
-            )
-            val external = services
-                .mapNotNull { it.serviceInfo }
-                .filter { it.packageName != ctx.packageName }
-            if (external.isEmpty()) return null
-
-            val preferredPackages = listOf(
-                "com.google.android.googlequicksearchbox",
-                "com.google.android.tts",
-                "com.google.android.as"
-            )
-            val chosen = preferredPackages.firstNotNullOfOrNull { pkg ->
-                external.firstOrNull { it.packageName == pkg }
-            } ?: external.first()
-            ComponentName(chosen.packageName, chosen.name)
+            SpeechRecognizer.createSpeechRecognizer(appCtx)
         } catch (_: Exception) {
             null
+        }
+    }
+
+    private fun shouldBypassDefaultRecognizer(appCtx: Context): Boolean {
+        val defaultRec = readDefaultRecognitionService(appCtx)
+        return defaultRec.isBlank() || isSelfRecognitionService(appCtx.packageName, defaultRec)
+    }
+
+    private fun readDefaultRecognitionService(appCtx: Context): String = try {
+        Settings.Secure.getString(appCtx.contentResolver, "voice_recognition_service").orEmpty().trim()
+    } catch (_: Exception) { "" }
+
+    private fun queryExternalRecognitionServices(ctx: Context): List<RecognitionServiceCandidate> {
+        return try {
+            ctx.packageManager.queryIntentServices(
+                Intent(RecognitionService.SERVICE_INTERFACE),
+                0
+            ).mapNotNull { it.serviceInfo }.map { info ->
+                RecognitionServiceCandidate(
+                    packageName = info.packageName,
+                    className = info.name,
+                    exported = info.exported,
+                    enabled = info.enabled
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 
@@ -234,6 +278,7 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
         lastPartialText = ""
         try { recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
+        boundExplicitComponent = null
     }
 
     // Câu ngắn gọn đã đủ nghĩa thì cho chốt sớm, không bắt đợi thêm
@@ -259,6 +304,7 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
     ): RecognitionListener =
         object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
+                failedComponents.clear()
                 // V3.0: đồng bộ ngay tiếng "típ" + đổi UI sang "Tôi nghe"
                 try {
                     com.lifepro.smartvoice.audio.ReadyBeep.play(context)
@@ -288,6 +334,9 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
             }
             override fun onError(error: Int) {
                 listening = false
+                if (error == SpeechRecognizer.ERROR_CLIENT) {
+                    boundExplicitComponent?.let { failedComponents.add("${it.packageName}/${it.className}") }
+                }
                 if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
                     error == SpeechRecognizer.ERROR_CLIENT ||
                     error == SpeechRecognizer.ERROR_AUDIO ||
@@ -314,4 +363,45 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
                 onResult(SpeechResult.Error(error, msg, partial))
             }
         }
+
+    data class RecognitionServiceCandidate(
+        val packageName: String,
+        val className: String,
+        val exported: Boolean,
+        val enabled: Boolean
+    ) {
+        val componentKey: String get() = "$packageName/$className"
+    }
+
+    companion object {
+        private val PREFERRED_PACKAGES = listOf(
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.tts"
+        )
+        private const val LOW_PRIORITY_PACKAGE = "com.google.android.as"
+
+        internal fun isSelfRecognitionService(ownPackage: String, defaultService: String): Boolean {
+            val trimmed = defaultService.trim()
+            if (trimmed.isEmpty()) return false
+            val pkg = trimmed.substringBefore('/')
+            return pkg == ownPackage
+        }
+
+        internal fun selectExternalService(
+            ownPackage: String,
+            candidates: List<RecognitionServiceCandidate>,
+            excluded: Set<String> = emptySet()
+        ): RecognitionServiceCandidate? {
+            val valid = candidates.filter {
+                it.packageName != ownPackage && it.exported && it.enabled && it.componentKey !in excluded
+            }
+            if (valid.isEmpty()) return null
+
+            PREFERRED_PACKAGES.firstNotNullOfOrNull { pkg ->
+                valid.firstOrNull { it.packageName == pkg }
+            }?.let { return it }
+
+            return valid.firstOrNull { it.packageName != LOW_PRIORITY_PACKAGE } ?: valid.first()
+        }
+    }
 }
