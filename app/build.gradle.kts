@@ -34,8 +34,8 @@ android {
         applicationId = "com.lifepro.smartvoice"
         minSdk = 28
         targetSdk = 34
-        versionCode = 318
-        versionName = "3.1.8"
+        versionCode = 319
+        versionName = "3.1.9"
         buildConfigField("String", "SUPABASE_URL", "\"${cfg("supabase.url", "SUPABASE_URL", "https://kibxnlhgdprkevqnbtfy.supabase.co")}\"")
         buildConfigField("String", "SUPABASE_KEY", "\"${cfg("supabase.key", "SUPABASE_KEY")}\"")
     }

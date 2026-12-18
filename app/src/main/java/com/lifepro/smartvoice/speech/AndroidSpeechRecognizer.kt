@@ -1,11 +1,15 @@
 package com.lifepro.smartvoice.speech
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import android.speech.RecognitionListener
+import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.lifepro.smartvoice.assistant.TriggerSignals
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -32,7 +36,7 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
                 if (!SpeechRecognizer.isRecognitionAvailable(context)) return@Runnable
                 if (recognizer == null || needsRecreate) {
                     try { recognizer?.destroy() } catch (_: Exception) {}
-                    recognizer = SpeechRecognizer.createSpeechRecognizer(context.applicationContext)
+                    recognizer = createSafeSpeechRecognizer()
                     needsRecreate = false
                 }
             } catch (_: Exception) {}
@@ -124,7 +128,7 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
             stableRunnable = r
             mainHandler.postDelayed(r, SpeechRecognizerEngine.SILENCE_COMPLETE_MS + 80)
         }
-        val sr = recognizer ?: SpeechRecognizer.createSpeechRecognizer(context.applicationContext).also {
+        val sr = recognizer ?: createSafeSpeechRecognizer().also {
             recognizer = it
         }
         sr.setRecognitionListener(createListener(
@@ -162,6 +166,55 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
             // Phục hồi âm lượng loa khi bị hủy
             com.lifepro.smartvoice.audio.AudioDucker.unduck(context)
             cancel()
+        }
+    }
+
+    /**
+     * V3.1.9: Tránh lỗi tự trỏ vào stub LifeproVoiceRecognitionService (trả ERROR_CLIENT ngay sau 0.1s)
+     * khi người dùng chọn Lifepro SmartVOICE làm "Nhận dạng giọng nói mặc định" trên box.
+     */
+    private fun createSafeSpeechRecognizer(): SpeechRecognizer {
+        val appCtx = context.applicationContext
+        val defaultRec = try {
+            Settings.Secure.getString(appCtx.contentResolver, "voice_recognition_service").orEmpty()
+        } catch (_: Exception) { "" }
+
+        if (defaultRec.isNotBlank() && !defaultRec.startsWith("${appCtx.packageName}/")) {
+            return SpeechRecognizer.createSpeechRecognizer(appCtx)
+        }
+
+        val component = findBestExternalRecognitionService(appCtx)
+        if (component != null) {
+            try {
+                TriggerSignals.record("Speech", "tránh tự gọi stub -> dùng ${component.flattenToShortString()}")
+            } catch (_: Exception) {}
+            return SpeechRecognizer.createSpeechRecognizer(appCtx, component)
+        }
+        return SpeechRecognizer.createSpeechRecognizer(appCtx)
+    }
+
+    private fun findBestExternalRecognitionService(ctx: Context): ComponentName? {
+        return try {
+            val services = ctx.packageManager.queryIntentServices(
+                Intent(RecognitionService.SERVICE_INTERFACE),
+                0
+            )
+            val external = services
+                .mapNotNull { it.serviceInfo }
+                .filter { it.packageName != ctx.packageName }
+            if (external.isEmpty()) return null
+
+            val preferredPackages = listOf(
+                "com.google.android.googlequicksearchbox",
+                "com.google.android.tts",
+                "com.google.android.as"
+            )
+            val chosen = preferredPackages.firstNotNullOfOrNull { pkg ->
+                external.firstOrNull { it.packageName == pkg }
+            } ?: external.first()
+            ComponentName(chosen.packageName, chosen.name)
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -257,6 +310,7 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Bận, thử lại"
                     else -> "Lỗi nhận diện ($error)"
                 }
+                try { TriggerSignals.record("Speech", "onError code=$error ($msg)") } catch (_: Exception) {}
                 onResult(SpeechResult.Error(error, msg, partial))
             }
         }
