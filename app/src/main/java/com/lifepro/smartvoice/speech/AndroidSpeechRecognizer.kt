@@ -193,10 +193,11 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
         val defaultRec = readDefaultRecognitionService(appCtx)
         val isSelf = isSelfRecognitionService(appCtx.packageName, defaultRec)
 
-        // V3.1.11: Khi defaultRec rỗng hoặc đã là Google (không phải stub Lifepro),
-        // LUÔN dùng createSpeechRecognizer(appCtx) mặc định của hệ thống để đi qua SpeechRecognitionManagerService
-        // (tránh lỗi Android 12-16 chặn bindService trực tiếp vì thiếu quyền BIND_RECOGNITION_SERVICE).
-        if (!isSelf && failedComponents.isEmpty()) {
+        // V3.1.12: Khi defaultRec rỗng hoặc đã là Google (không phải stub Lifepro),
+        // LUÔN xóa failedComponents và dùng createSpeechRecognizer(appCtx) mặc định của hệ thống
+        // để đi qua SpeechRecognitionManagerService (tránh bị kẹt nhánh explicit ComponentName).
+        if (!isSelf) {
+            failedComponents.clear()
             boundExplicitComponent = null
             return try {
                 SpeechRecognizer.createSpeechRecognizer(appCtx)
@@ -206,6 +207,10 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
         }
 
         val candidates = queryExternalRecognitionServices(appCtx)
+        // Nếu vòng trước đã thử hết tất cả ứng viên ngoài, reset để cho phép thử lại thay vì kẹt vĩnh viễn
+        if (selectExternalService(appCtx.packageName, candidates, failedComponents) == null && failedComponents.isNotEmpty()) {
+            failedComponents.clear()
+        }
         val tried = LinkedHashSet<String>(failedComponents)
         while (true) {
             val chosen = selectExternalService(appCtx.packageName, candidates, tried) ?: break
@@ -214,8 +219,7 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
             try {
                 val created = SpeechRecognizer.createSpeechRecognizer(appCtx, comp)
                 boundExplicitComponent = comp
-                val reason = if (isSelf) "tránh tự gọi stub" else "default rỗng/fallback"
-                try { TriggerSignals.record("Speech", "$reason -> dùng ${comp.flattenToShortString()}") } catch (_: Exception) {}
+                try { TriggerSignals.record("Speech", "tránh tự gọi stub -> dùng ${comp.flattenToShortString()}") } catch (_: Exception) {}
                 return created
             } catch (e: Exception) {
                 tried.add(key)
@@ -224,18 +228,10 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
             }
         }
 
-        // Nếu đang trỏ vào chính stub Lifepro mà không còn engine ngoài nào -> báo không khả dụng thay vì tự gọi stub
-        if (isSelf) {
-            try { TriggerSignals.record("Speech", "CẢNH BÁO: chỉ có stub Lifepro, máy thiếu Google Speech") } catch (_: Exception) {}
-            boundExplicitComponent = null
-            return null
-        }
+        // Đang trỏ vào stub Lifepro cũ nhưng không bind được engine ngoài nào -> báo lỗi rõ ràng
+        try { TriggerSignals.record("Speech", "CẢNH BÁO: chỉ có stub Lifepro cũ, máy thiếu Google Speech") } catch (_: Exception) {}
         boundExplicitComponent = null
-        return try {
-            SpeechRecognizer.createSpeechRecognizer(appCtx)
-        } catch (_: Exception) {
-            null
-        }
+        return null
     }
 
     private fun shouldBypassDefaultRecognizer(appCtx: Context): Boolean {
@@ -282,6 +278,7 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
         try { recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
         boundExplicitComponent = null
+        failedComponents.clear()
     }
 
     // Câu ngắn gọn đã đủ nghĩa thì cho chốt sớm, không bắt đợi thêm

@@ -125,13 +125,14 @@ object VoiceOverlayManager {
             val view = VoiceSessionOverlayView(ctx)
             view.setOnDismiss { dismiss() }
             view.setOnOpenSettings {
-                dismiss()
+                // V3.1.12: mở SettingsActivity TRƯỚC khi gỡ overlay để tránh Android 14-16 chặn BAL
                 try {
                     ctx.startActivity(
                         android.content.Intent(ctx, com.lifepro.smartvoice.SettingsActivity::class.java)
                             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
                 } catch (_: Exception) {}
+                dismiss()
             }
             view.isFocusable = true
             view.isFocusableInTouchMode = true
