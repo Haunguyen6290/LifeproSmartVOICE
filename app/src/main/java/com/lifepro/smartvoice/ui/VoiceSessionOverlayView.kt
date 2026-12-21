@@ -19,7 +19,9 @@ class VoiceSessionOverlayView @JvmOverloads constructor(
     private val tvHeard: TextView
     private val tvBrand: TextView
     private val voiceCard: android.view.View?
+    private val btnOpenSettings: android.view.View?
     private var onDismiss: (() -> Unit)? = null
+    private var onOpenSettings: (() -> Unit)? = null
 
     init {
         LayoutInflater.from(context).inflate(R.layout.view_voice_overlay, this, true)
@@ -32,12 +34,15 @@ class VoiceSessionOverlayView @JvmOverloads constructor(
         tvHeard = findViewById(R.id.tvHeard)
         tvBrand = findViewById(R.id.tvBrand)
         voiceCard = findViewById(R.id.voiceCard)
+        btnOpenSettings = findViewById(R.id.btnOpenSettings)
         setOnClickListener { onDismiss?.invoke() }
         findViewById<android.view.View>(R.id.overlayScrim)?.setOnClickListener { onDismiss?.invoke() }
         voiceCard?.setOnClickListener { }
+        btnOpenSettings?.setOnClickListener { onOpenSettings?.invoke() }
     }
 
     fun setOnDismiss(action: () -> Unit) { onDismiss = action }
+    fun setOnOpenSettings(action: () -> Unit) { onOpenSettings = action }
 
     /** V3.0: sóng âm phản ứng theo giọng nói thật. */
     fun setAudioLevel(rmsdB: Float) {

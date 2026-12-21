@@ -124,6 +124,15 @@ object VoiceOverlayManager {
             windowManager = wm
             val view = VoiceSessionOverlayView(ctx)
             view.setOnDismiss { dismiss() }
+            view.setOnOpenSettings {
+                dismiss()
+                try {
+                    ctx.startActivity(
+                        android.content.Intent(ctx, com.lifepro.smartvoice.SettingsActivity::class.java)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (_: Exception) {}
+            }
             view.isFocusable = true
             view.isFocusableInTouchMode = true
             view.setOnKeyListener { _, keyCode, event ->

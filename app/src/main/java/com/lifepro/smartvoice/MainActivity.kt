@@ -1,19 +1,24 @@
 package com.lifepro.smartvoice
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
+import androidx.core.content.ContextCompat
 import com.lifepro.smartvoice.assistant.LearnedTriggers
 import com.lifepro.smartvoice.assistant.TriggerSignals
 import com.lifepro.smartvoice.assistant.VoiceDispatcher
+import com.lifepro.smartvoice.assistant.VoiceOverlayManager
+import com.lifepro.smartvoice.assistant.VoiceTriggerService
 import com.lifepro.smartvoice.telemetry.SupabaseTelemetry
 
 /**
- * V2.5.5: MainActivity là cửa TRONG SUỐT, không có giao diện.
- * Giữ nguyên tên để box gọi đích danh MainActivity hay gọi launcher mặc định đều trúng.
- * - Phím vô-lăng (null-intent) -> gọi voice -> finish() ngay, app đang mở vẫn nằm nguyên phía dưới.
- * - Người dùng bấm icon / thông báo -> chuyển sang SettingsActivity.
- * - Lần đầu chạy: tự động gửi thông tin box lên Supabase (telemetry).
+ * V3.1.11 (Kiểu Kiki Auto): MainActivity là cửa TRONG SUỐT.
+ * - Bất kỳ tín hiệu nào (phím vô-lăng, ASSIST, VOICE_ASSIST, VOICE_COMMAND, WEB_SEARCH,
+ *   MAIN+DEFAULT, MAIN+LAUNCHER, null-intent) đều BẬT VOICE NGAY LẬP TỨC.
+ * - Chỉ mở SettingsActivity khi: (1) bấm thông báo trên thanh trạng thái, (2) bấm nút ⚙️
+ *   trên popup voice, hoặc (3) lần đầu cài đặt chưa cấp quyền Micro.
  */
 class MainActivity : Activity() {
 
@@ -22,6 +27,7 @@ class MainActivity : Activity() {
 
         // Gửi telemetry lên Supabase (chỉ lần đầu tiên, ngầm, không hiện gì)
         try { SupabaseTelemetry.sendIfNeeded(this) } catch (_: Exception) {}
+        try { VoiceTriggerService.start(this) } catch (_: Exception) {}
         handle(intent, "onCreate")
     }
 
@@ -40,8 +46,8 @@ class MainActivity : Activity() {
             TriggerSignals.record("MainActivity", "$from act=$act cat=$cat comp=${it?.component?.flattenToShortString()} flags=0x${Integer.toHexString(it?.flags ?: 0)} notif=$fromNotif")
         } catch (_: Exception) {}
 
-        val isUserOpen = fromNotif || (Intent.ACTION_MAIN == act && it?.hasCategory(Intent.CATEGORY_LAUNCHER) == true)
-        if (isUserOpen) {
+        val hasMicPermission = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (fromNotif || !hasMicPermission) {
             try {
                 startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: Exception) {}
@@ -58,7 +64,7 @@ class MainActivity : Activity() {
             if (!done) { close(); return }
         }
 
-        if (VoiceDispatcher.isShowing() && !com.lifepro.smartvoice.assistant.VoiceOverlayManager.isClosing()) {
+        if (VoiceDispatcher.isShowing() && !VoiceOverlayManager.isClosing()) {
             try { TriggerSignals.record("MainActivity", "voice đang hiện -> bỏ qua") } catch (_: Exception) {}
         } else {
             val source = act.takeIf { it.isNotBlank() && it != "null" }?.substringAfterLast('.') ?: "nullIntent"

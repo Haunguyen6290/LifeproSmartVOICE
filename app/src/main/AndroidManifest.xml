@@ -112,6 +112,17 @@
             </intent-filter>
         </activity>
 
+        <!-- V3.1.11 (kiểu Kiki Auto): hứng ACTION_MAIN + CATEGORY_DEFAULT cho box gọi trực tiếp không kèm LAUNCHER -->
+        <activity-alias
+            android:name=".ActivateActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".SettingsActivity"
             android:exported="false"
@@ -175,35 +186,9 @@
             </intent-filter>
         </receiver>
 
-        <service
-            android:name=".assistant.LifeproSmartVoiceInteractionService"
-            android:permission="android.permission.BIND_VOICE_INTERACTION"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.voice.VoiceInteractionService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.voice_interaction"
-                android:resource="@xml/voice_interaction_service" />
-        </service>
-
-        <service
-            android:name=".assistant.LifeproSmartVoiceInteractionSessionService"
-            android:permission="android.permission.BIND_VOICE_INTERACTION"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.voice.VoiceInteractionSessionService" />
-            </intent-filter>
-        </service>
-
-        <service
-            android:name=".assistant.LifeproVoiceRecognitionService"
-            android:permission="android.permission.BIND_RECOGNITION_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.speech.RecognitionService" />
-            </intent-filter>
-        </service>
+        <!-- V3.1.11: Đã gỡ VoiceInteractionService & LifeproVoiceRecognitionService (kiểu Kiki Auto)
+             để SmartVOICE không xuất hiện trong mục "Nhận dạng giọng nói" (tránh khách tích nhầm làm hỏng Google mic),
+             vẫn xuất hiện bình thường ở "Trợ lý kỹ thuật số mặc định" nhờ ACTION_ASSIST trên MainActivity. -->
 
         <provider
             android:name="androidx.core.content.FileProvider"

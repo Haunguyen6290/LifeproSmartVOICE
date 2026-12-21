@@ -74,7 +74,18 @@ class VoiceTriggerActivity : AppCompatActivity() {
         VoiceVisibility.isShowing = true
         setShowWhenLocked(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
-        overlay = VoiceSessionOverlayView(this).also { it.setOnDismiss { finish(); overridePendingTransition(0, 0) } }
+        overlay = VoiceSessionOverlayView(this).also {
+            it.setOnDismiss { finish(); overridePendingTransition(0, 0) }
+            it.setOnOpenSettings {
+                try {
+                    startActivity(
+                        Intent(this, com.lifepro.smartvoice.SettingsActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (_: Exception) {}
+                finish(); overridePendingTransition(0, 0)
+            }
+        }
         setContentView(overlay)
         TriggerSignals.record(
             "Activity",

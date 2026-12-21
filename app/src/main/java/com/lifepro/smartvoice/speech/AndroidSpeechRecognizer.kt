@@ -193,7 +193,10 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
         val defaultRec = readDefaultRecognitionService(appCtx)
         val isSelf = isSelfRecognitionService(appCtx.packageName, defaultRec)
 
-        if (defaultRec.isNotBlank() && !isSelf && failedComponents.isEmpty()) {
+        // V3.1.11: Khi defaultRec rỗng hoặc đã là Google (không phải stub Lifepro),
+        // LUÔN dùng createSpeechRecognizer(appCtx) mặc định của hệ thống để đi qua SpeechRecognitionManagerService
+        // (tránh lỗi Android 12-16 chặn bindService trực tiếp vì thiếu quyền BIND_RECOGNITION_SERVICE).
+        if (!isSelf && failedComponents.isEmpty()) {
             boundExplicitComponent = null
             return try {
                 SpeechRecognizer.createSpeechRecognizer(appCtx)
@@ -237,7 +240,7 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
 
     private fun shouldBypassDefaultRecognizer(appCtx: Context): Boolean {
         val defaultRec = readDefaultRecognitionService(appCtx)
-        return defaultRec.isBlank() || isSelfRecognitionService(appCtx.packageName, defaultRec)
+        return isSelfRecognitionService(appCtx.packageName, defaultRec)
     }
 
     private fun readDefaultRecognitionService(appCtx: Context): String = try {
