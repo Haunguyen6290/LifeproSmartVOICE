@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.lifepro.smartvoice.BuildConfig
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +39,8 @@ object SupabaseTelemetry {
     private val Context.telemetryDataStore by preferencesDataStore(name = "telemetry_prefs")
     private val KEY_TELEMETRY_SENT = booleanPreferencesKey("telemetry_sent")
     private val KEY_TELEMETRY_VERSION = intPreferencesKey("telemetry_version_code")
+    private val KEY_LAST_SENT_AT = longPreferencesKey("telemetry_last_sent_at")
+    private const val PERIODIC_REFRESH_MS = 6L * 60L * 60L * 1000L
 
     fun sendIfNeeded(context: Context) {
         val appCtx = context.applicationContext
@@ -47,8 +50,10 @@ object SupabaseTelemetry {
     }
 
     /**
-     * V2.6.11: gửi 1 lượt đồng bộ, trả về true/false — dùng cho TelemetryWorker (WorkManager).
-     * Giữ nguyên quy tắc: đã gửi đúng version thì bỏ qua (true), thất bại thì KHÔNG đánh dấu.
+     * V3.1.13: gửi 1 lượt đồng bộ (kèm first_location & last_location trong metadata):
+     * - Gửi ngay nếu chưa từng gửi hoặc đổi version.
+     * - Gửi lại sau mỗi 6 giờ để cập nhật last_location & last_seen_at.
+     * - Cho phép gửi sớm nếu first_location trước đó chỉ là IP nay vừa nâng cấp lên GPS.
      */
     suspend fun sendOnce(context: Context): Boolean {
         val appCtx = context.applicationContext
@@ -56,17 +61,32 @@ object SupabaseTelemetry {
             val prefs = withTimeout(8000) { appCtx.telemetryDataStore.data.first() }
             val alreadySent = prefs[KEY_TELEMETRY_SENT] ?: false
             val sentVersion = prefs[KEY_TELEMETRY_VERSION] ?: -1
+            val lastSentAt = prefs[KEY_LAST_SENT_AT] ?: 0L
             val curVersion = BuildConfig.VERSION_CODE
-            if (alreadySent && sentVersion == curVersion) {
-                Log.d(TAG, "Telemetry đã gửi cho version $curVersion, bỏ qua")
+            val now = System.currentTimeMillis()
+            val isStale = (now - lastSentAt) >= PERIODIC_REFRESH_MS
+            val mustSend = !alreadySent || sentVersion != curVersion || isStale
+            val mayUpgradeFirstToGps = !BoxLocationCollector.hasSavedGpsFirstLocation(appCtx)
+
+            if (!mustSend && !mayUpgradeFirstToGps) {
+                Log.d(TAG, "Telemetry đã gửi gần đây cho version $curVersion, bỏ qua")
                 return true
             }
-            if (alreadySent) Log.d(TAG, "Đổi version $sentVersion -> $curVersion, sẽ gửi lại")
+
+            val locationSnapshot = withContext(Dispatchers.IO) {
+                BoxLocationCollector.collect(appCtx, allowIpFallback = mustSend)
+            }
+            // Nếu chỉ kiểm tra xem có nâng cấp GPS không mà vẫn chưa có GPS (và chưa tới chu kỳ 6h) -> bỏ qua
+            if (!mustSend && !locationSnapshot.upgradedFirstToGps) {
+                Log.d(TAG, "Chưa có nâng cấp GPS cho first_location và chưa tới hạn 6h, bỏ qua")
+                return true
+            }
+            if (alreadySent) Log.d(TAG, "Đồng bộ telemetry (ver=$sentVersion->$curVersion, stale=$isStale, gpsUpgrade=${locationSnapshot.upgradedFirstToGps})")
 
             val key = supabaseKey()
             if (key.isBlank()) { Log.w(TAG, "Thiếu SUPABASE_KEY (BuildConfig), bỏ qua"); return false }
 
-            val deviceInfo = DeviceInfoCollector.collect(appCtx)
+            val deviceInfo = DeviceInfoCollector.collect(appCtx, locationSnapshot)
             Log.d(TAG, "========== TELEMETRY DATA ==========")
             Log.d(TAG, "android_id: ${deviceInfo["android_id"]}")
             Log.d(TAG, "device_model: ${deviceInfo["device_model"]}")
@@ -90,6 +110,7 @@ object SupabaseTelemetry {
                 appCtx.telemetryDataStore.edit { prefs2 ->
                     prefs2[KEY_TELEMETRY_SENT] = true
                     prefs2[KEY_TELEMETRY_VERSION] = BuildConfig.VERSION_CODE
+                    prefs2[KEY_LAST_SENT_AT] = System.currentTimeMillis()
                 }
                 Log.d(TAG, "Đã lưu flag telemetry_sent version=${BuildConfig.VERSION_CODE}")
                 true
@@ -137,23 +158,20 @@ object SupabaseTelemetry {
         }
     }
 
-    private fun buildJson(data: Map<String, Any?>): String {
+    private fun buildJson(data: Map<String, Any?>): String = mapToJsonObject(data).toString()
+
+    internal fun mapToJsonObject(data: Map<*, *>): JSONObject {
         val j = JSONObject()
         for ((k, v) in data) {
+            val key = k?.toString() ?: continue
             when (v) {
-                null -> j.put(k, JSONObject.NULL)
-                is Map<*, *> -> {
-                    val inner = JSONObject()
-                    for ((ik, iv) in v) {
-                        val ks = ik?.toString() ?: continue
-                        if (iv == null) inner.put(ks, JSONObject.NULL) else inner.put(ks, iv.toString())
-                    }
-                    j.put(k, inner)
-                }
-                is Number, is Boolean -> j.put(k, v)
-                else -> j.put(k, v.toString())
+                null -> j.put(key, JSONObject.NULL)
+                is JSONObject -> j.put(key, v)
+                is Map<*, *> -> j.put(key, mapToJsonObject(v))
+                is Number, is Boolean -> j.put(key, v)
+                else -> j.put(key, v.toString())
             }
         }
-        return j.toString()
+        return j
     }
 }

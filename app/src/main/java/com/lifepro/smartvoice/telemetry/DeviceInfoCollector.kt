@@ -25,10 +25,13 @@ import java.util.Locale
  */
 object DeviceInfoCollector {
 
-    fun collect(context: Context): Map<String, Any?> {
+    fun collect(
+        context: Context,
+        location: BoxLocationCollector.LocationSnapshot? = null
+    ): Map<String, Any?> {
         val deviceModel = getDeviceModel()
 
-        val metadata = mapOf(
+        val metadata = mutableMapOf<String, Any?>(
             "build_fingerprint" to Build.FINGERPRINT,
             "build_id" to Build.ID,
             "build_display" to Build.DISPLAY,
@@ -40,6 +43,8 @@ object DeviceInfoCollector {
                 Build.VERSION.SECURITY_PATCH
             } else null
         )
+        location?.firstLocation?.let { metadata["first_location"] = it }
+        location?.lastLocation?.let { metadata["last_location"] = it }
 
         return mapOf(
             "android_id" to getAndroidId(context),
