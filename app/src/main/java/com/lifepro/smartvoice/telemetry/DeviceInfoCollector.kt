@@ -3,6 +3,7 @@ package com.lifepro.smartvoice.telemetry
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -29,7 +30,15 @@ object DeviceInfoCollector {
         context: Context,
         location: BoxLocationCollector.LocationSnapshot? = null
     ): Map<String, Any?> {
-        val deviceModel = getDeviceModel()
+        val deviceName = readGlobalDeviceName(context)
+        val bluetoothName = readSecureBluetoothName(context)
+        val adapterName = readBluetoothAdapterName(context)
+        val deviceModel = resolveDeviceModel(
+            globalDeviceName = deviceName,
+            secureBluetoothName = bluetoothName,
+            bluetoothAdapterName = adapterName,
+            buildModel = Build.MODEL
+        )
 
         val metadata = mutableMapOf<String, Any?>(
             "build_fingerprint" to Build.FINGERPRINT,
@@ -43,6 +52,9 @@ object DeviceInfoCollector {
                 Build.VERSION.SECURITY_PATCH
             } else null
         )
+        if (!deviceName.isNullOrBlank()) metadata["device_name"] = deviceName
+        val resolvedBt = bluetoothName ?: adapterName
+        if (!resolvedBt.isNullOrBlank()) metadata["bluetooth_name"] = resolvedBt
         location?.firstLocation?.let { metadata["first_location"] = it }
         location?.lastLocation?.let { metadata["last_location"] = it }
 
@@ -73,14 +85,61 @@ object DeviceInfoCollector {
         )
     }
 
-    private fun getDeviceModel(): String {
-        val model = Build.MODEL
-        if (!model.isNullOrBlank() &&
-            !model.contains("for arm", ignoreCase = true) &&
-            !model.contains("bengal", ignoreCase = true)) {
-            return model
+    /**
+     * V3.1.14: Đọc tên thiết bị theo đúng thứ tự ưu tiên (bỏ gán cứng "Lifepro SmartBOX" để không ghi đè tên box MAXVISS):
+     * 1. Settings.Global.DEVICE_NAME
+     * 2. Settings.Secure("bluetooth_name")
+     * 3. BluetoothAdapter.getName() (nếu có quyền)
+     * 4. Build.MODEL
+     */
+    internal fun resolveDeviceModel(
+        globalDeviceName: String?,
+        secureBluetoothName: String?,
+        bluetoothAdapterName: String?,
+        buildModel: String?
+    ): String {
+        val candidates = listOf(globalDeviceName, secureBluetoothName, bluetoothAdapterName, buildModel)
+        for (raw in candidates) {
+            val cleaned = raw?.trim().orEmpty()
+            if (cleaned.isNotEmpty() && !cleaned.equals("unknown", ignoreCase = true)) {
+                return cleaned
+            }
         }
-        return "Lifepro SmartBOX"
+        return buildModel?.trim().orEmpty()
+    }
+
+    private fun readGlobalDeviceName(context: Context): String? = try {
+        Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun readSecureBluetoothName(context: Context): String? = try {
+        Settings.Secure.getString(context.contentResolver, "bluetooth_name")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+    } catch (_: Exception) {
+        null
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun readBluetoothAdapterName(context: Context): String? {
+        val hasPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+        } else {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH) == PackageManager.PERMISSION_GRANTED
+        }
+        if (!hasPermission) return null
+        return try {
+            val bm = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+            bm?.adapter?.name
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     @SuppressLint("HardwareIds")
