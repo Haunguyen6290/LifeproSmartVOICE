@@ -16,6 +16,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
 
 /**
@@ -58,7 +60,8 @@ object BoxLocationCollector {
     data class LocationSnapshot(
         val firstLocation: JSONObject?,
         val lastLocation: JSONObject?,
-        val upgradedFirstToGps: Boolean
+        val upgradedFirstToGps: Boolean,
+        val pendingFirstToPersist: LocationRecord? = null
     )
 
     fun hasSavedGpsFirstLocation(context: Context): Boolean {
@@ -66,10 +69,25 @@ object BoxLocationCollector {
             val raw = context.applicationContext
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getString(KEY_FIRST_LOCATION, null) ?: return false
-            JSONObject(raw).optString("source") == "gps"
+            JSONObject(raw).optCleanString("source") == "gps"
         } catch (_: Exception) {
             false
         }
+    }
+
+    /**
+     * Chỉ lưu first_location vào SharedPreferences SAU KHI đã gửi Supabase thành công,
+     * tránh mất cơ hội nâng cấp GPS khi mạng chập chờn.
+     */
+    fun commitFirstLocation(context: Context, record: LocationRecord?) {
+        if (record == null) return
+        try {
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_FIRST_LOCATION, record.toJsonObject().toString())
+                .apply()
+        } catch (_: Exception) {}
     }
 
     /**
@@ -84,15 +102,11 @@ object BoxLocationCollector {
         val current = tryGetGpsLocation(appCtx) ?: if (allowIpFallback) fetchIpLocation() else null
         val resolution = resolveFirstLocation(savedFirst, current)
         val firstJson = resolution.firstLocation?.toJsonObject()
-        if (resolution.shouldPersist && firstJson != null) {
-            try {
-                prefs.edit().putString(KEY_FIRST_LOCATION, firstJson.toString()).apply()
-            } catch (_: Exception) {}
-        }
         return LocationSnapshot(
             firstLocation = firstJson,
             lastLocation = current?.toJsonObject(),
-            upgradedFirstToGps = resolution.upgradedFromIpToGps
+            upgradedFirstToGps = resolution.upgradedFromIpToGps,
+            pendingFirstToPersist = if (resolution.shouldPersist) resolution.firstLocation else null
         )
     }
 
@@ -129,18 +143,18 @@ object BoxLocationCollector {
         if (raw.isNullOrBlank()) return null
         return try {
             val j = JSONObject(raw)
-            val label = j.optString("label").trim()
+            val label = j.optCleanString("label")
             if (label.isEmpty()) return null
-            val lat = j.optDouble("lat", Double.NaN).takeUnless { it.isNaN() }
-            val lng = j.optDouble("lng", Double.NaN).takeUnless { it.isNaN() }
+            val lat = j.optDouble("lat", Double.NaN).takeUnless { it.isNaN() || it.isInfinite() }
+            val lng = j.optDouble("lng", Double.NaN).takeUnless { it.isNaN() || it.isInfinite() }
             LocationRecord(
                 label = label,
-                city = j.optString("city"),
-                district = j.optString("district"),
+                city = j.optCleanString("city"),
+                district = j.optCleanString("district"),
                 lat = lat,
                 lng = lng,
-                source = j.optString("source"),
-                at = j.optString("at")
+                source = j.optCleanString("source"),
+                at = j.optCleanString("at")
             )
         } catch (_: Exception) {
             null
@@ -200,8 +214,24 @@ object BoxLocationCollector {
         if (!Geocoder.isPresent()) return "" to ""
         return try {
             val geocoder = Geocoder(ctx, Locale("vi", "VN"))
-            @Suppress("DEPRECATION")
-            val addresses: List<Address> = geocoder.getFromLocation(lat, lng, 1).orEmpty()
+            val addresses: List<Address> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                var result: List<Address> = emptyList()
+                val latch = CountDownLatch(1)
+                geocoder.getFromLocation(lat, lng, 1, object : Geocoder.GeocodeListener {
+                    override fun onGeocode(addrs: MutableList<Address>) {
+                        result = addrs
+                        latch.countDown()
+                    }
+                    override fun onError(errorMessage: String?) {
+                        latch.countDown()
+                    }
+                })
+                latch.await(IP_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+                result
+            } else {
+                @Suppress("DEPRECATION")
+                geocoder.getFromLocation(lat, lng, 1).orEmpty()
+            }
             val addr = addresses.firstOrNull() ?: return "" to ""
             val rawCity = addr.adminArea?.trim().orEmpty()
             val rawDistrict = addr.subAdminArea?.trim().orEmpty()
@@ -225,7 +255,7 @@ object BoxLocationCollector {
                 readTimeout = IP_TIMEOUT_MS
             }
             if (conn.responseCode !in 200..299) return null
-            val body = conn.inputStream?.bufferedReader()?.readText().orEmpty()
+            val body = conn.inputStream?.bufferedReader()?.use { it.readText() }.orEmpty()
             parseIpWhoResponse(body, Instant.now().toString())
         } catch (e: Exception) {
             Log.w(TAG, "IP location fallback failed: ${e.message}")
@@ -240,16 +270,18 @@ object BoxLocationCollector {
         return try {
             val json = JSONObject(body)
             if (!json.optBoolean("success", false)) return null
-            val city = json.optString("city").trim()
-            val region = json.optString("region").trim()
+            val city = json.optCleanString("city")
+            val region = json.optCleanString("region")
             val label = when {
                 city.isNotBlank() && region.isNotBlank() && !city.equals(region, ignoreCase = true) -> "$city, $region"
                 city.isNotBlank() -> city
                 region.isNotBlank() -> region
                 else -> return null
             }
-            val lat = json.optDouble("latitude", Double.NaN).takeUnless { it.isNaN() }?.let(::roundCoord)
-            val lng = json.optDouble("longitude", Double.NaN).takeUnless { it.isNaN() }?.let(::roundCoord)
+            val lat = json.optDouble("latitude", Double.NaN)
+                .takeUnless { it.isNaN() || it.isInfinite() }?.let(::roundCoord)
+            val lng = json.optDouble("longitude", Double.NaN)
+                .takeUnless { it.isNaN() || it.isInfinite() }?.let(::roundCoord)
             LocationRecord(
                 label = label,
                 city = city.ifBlank { region },
@@ -263,6 +295,9 @@ object BoxLocationCollector {
             null
         }
     }
+
+    private fun JSONObject.optCleanString(key: String): String =
+        if (isNull(key)) "" else optString(key, "").trim()
 
     internal fun formatCity(raw: String): String {
         val t = raw.trim()

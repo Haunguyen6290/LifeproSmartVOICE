@@ -33,13 +33,14 @@ object DeviceInfoCollector {
         val deviceName = readGlobalDeviceName(context)
         val bluetoothName = readSecureBluetoothName(context)
         val adapterName = readBluetoothAdapterName(context)
-        val propBluetoothName = readBluetoothPropName()
+        val needPropBt = listOf(deviceName, bluetoothName, adapterName).all { it.isNullOrBlank() || isGenericRomName(it) }
+        val propBluetoothName = if (needPropBt) readBluetoothPropName() else null
         val deviceModel = resolveDeviceModel(
             globalDeviceName = deviceName,
             secureBluetoothName = bluetoothName,
             bluetoothAdapterName = adapterName,
-            propBluetoothName = propBluetoothName,
-            buildModel = Build.MODEL
+            buildModel = Build.MODEL,
+            propBluetoothName = propBluetoothName
         )
 
         val metadata = mutableMapOf<String, Any?>(
@@ -55,7 +56,8 @@ object DeviceInfoCollector {
             } else null
         )
         if (!deviceName.isNullOrBlank()) metadata["device_name"] = deviceName
-        val resolvedBt = bluetoothName ?: adapterName ?: propBluetoothName
+        val btCandidates = listOfNotNull(bluetoothName, adapterName, propBluetoothName)
+        val resolvedBt = btCandidates.firstOrNull { !isGenericRomName(it) } ?: btCandidates.firstOrNull()
         if (!resolvedBt.isNullOrBlank()) metadata["bluetooth_name"] = resolvedBt
         location?.firstLocation?.let { metadata["first_location"] = it }
         location?.lastLocation?.let { metadata["last_location"] = it }
@@ -405,13 +407,20 @@ object DeviceInfoCollector {
     }
 
     private fun getSystemProperty(key: String): String? {
+        var process: Process? = null
         return try {
-            val process = Runtime.getRuntime().exec("getprop $key")
-            val result = process.inputStream.bufferedReader().readText().trim()
-            process.waitFor()
-            if (result.isNotBlank() && result != "UNKNOWN") result else null
-        } catch (e: Exception) {
+            process = Runtime.getRuntime().exec(arrayOf("getprop", key))
+            val completed = process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)
+            if (!completed) return null
+            val result = process.inputStream.bufferedReader().use { it.readText() }.trim()
+            if (result.isNotBlank() && !result.equals("UNKNOWN", ignoreCase = true)) result else null
+        } catch (_: Exception) {
             null
+        } finally {
+            try { process?.inputStream?.close() } catch (_: Exception) {}
+            try { process?.errorStream?.close() } catch (_: Exception) {}
+            try { process?.outputStream?.close() } catch (_: Exception) {}
+            try { process?.destroyForcibly() } catch (_: Exception) {}
         }
     }
 
