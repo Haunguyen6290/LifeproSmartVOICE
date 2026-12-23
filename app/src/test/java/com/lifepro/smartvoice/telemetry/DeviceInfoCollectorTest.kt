@@ -24,4 +24,28 @@ class DeviceInfoCollectorTest {
             DeviceInfoCollector.resolveDeviceModel(null, "", null, "Bengal for arm64")
         )
     }
+
+    @Test
+    fun resolveDeviceModel_skipsGenericRomDeviceNameInFavorOfBluetoothName() {
+        assertEquals(
+            "MAXVISS S5",
+            DeviceInfoCollector.resolveDeviceModel(
+                globalDeviceName = "Bengal for arm64",
+                secureBluetoothName = "MAXVISS S5",
+                bluetoothAdapterName = null,
+                propBluetoothName = null,
+                buildModel = "Bengal for arm64"
+            )
+        )
+        assertEquals(
+            "Lifepro Box Pro",
+            DeviceInfoCollector.resolveDeviceModel(
+                globalDeviceName = "Bengal for arm64",
+                secureBluetoothName = null,
+                bluetoothAdapterName = null,
+                propBluetoothName = "Lifepro Box Pro",
+                buildModel = "Bengal for arm64"
+            )
+        )
+    }
 }

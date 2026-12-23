@@ -33,10 +33,12 @@ object DeviceInfoCollector {
         val deviceName = readGlobalDeviceName(context)
         val bluetoothName = readSecureBluetoothName(context)
         val adapterName = readBluetoothAdapterName(context)
+        val propBluetoothName = readBluetoothPropName()
         val deviceModel = resolveDeviceModel(
             globalDeviceName = deviceName,
             secureBluetoothName = bluetoothName,
             bluetoothAdapterName = adapterName,
+            propBluetoothName = propBluetoothName,
             buildModel = Build.MODEL
         )
 
@@ -53,7 +55,7 @@ object DeviceInfoCollector {
             } else null
         )
         if (!deviceName.isNullOrBlank()) metadata["device_name"] = deviceName
-        val resolvedBt = bluetoothName ?: adapterName
+        val resolvedBt = bluetoothName ?: adapterName ?: propBluetoothName
         if (!resolvedBt.isNullOrBlank()) metadata["bluetooth_name"] = resolvedBt
         location?.firstLocation?.let { metadata["first_location"] = it }
         location?.lastLocation?.let { metadata["last_location"] = it }
@@ -86,26 +88,54 @@ object DeviceInfoCollector {
     }
 
     /**
-     * V3.1.14: Đọc tên thiết bị theo đúng thứ tự ưu tiên (bỏ gán cứng "Lifepro SmartBOX" để không ghi đè tên box MAXVISS):
+     * V3.1.15: Đọc tên thiết bị theo đúng thứ tự ưu tiên, bỏ qua tên ROM mặc định ("Bengal for arm64", "qssi"...)
+     * nếu phía sau có tên Bluetooth / tên thiết bị thật đã đổi. Không bao giờ gán cứng "Lifepro SmartBOX".
      * 1. Settings.Global.DEVICE_NAME
      * 2. Settings.Secure("bluetooth_name")
-     * 3. BluetoothAdapter.getName() (nếu có quyền)
-     * 4. Build.MODEL
+     * 3. BluetoothAdapter.getName() (nếu đã có quyền)
+     * 4. System props Bluetooth (persist.sys.bt.name / persist.vendor.bt.name / ro.bluetooth.name)
+     * 5. Fallback cuối cùng: Build.MODEL
      */
     internal fun resolveDeviceModel(
         globalDeviceName: String?,
         secureBluetoothName: String?,
         bluetoothAdapterName: String?,
-        buildModel: String?
+        buildModel: String?,
+        propBluetoothName: String? = null
     ): String {
-        val candidates = listOf(globalDeviceName, secureBluetoothName, bluetoothAdapterName, buildModel)
-        for (raw in candidates) {
+        val ordered = listOf(globalDeviceName, secureBluetoothName, bluetoothAdapterName, propBluetoothName)
+        // Vòng 1: ưu tiên tên thật đã đổi (không phải tên ROM gốc kiểu "Bengal for arm64")
+        for (raw in ordered) {
+            val cleaned = raw?.trim().orEmpty()
+            if (cleaned.isNotEmpty() && !isGenericRomName(cleaned)) {
+                return cleaned
+            }
+        }
+        // Vòng 2: nếu tất cả đều trống hoặc là tên ROM gốc -> trả về giá trị hợp lệ đầu tiên hoặc Build.MODEL
+        for (raw in ordered + buildModel) {
             val cleaned = raw?.trim().orEmpty()
             if (cleaned.isNotEmpty() && !cleaned.equals("unknown", ignoreCase = true)) {
                 return cleaned
             }
         }
         return buildModel?.trim().orEmpty()
+    }
+
+    internal fun isGenericRomName(name: String): Boolean {
+        val lower = name.trim().lowercase(Locale.ROOT)
+        return lower.isEmpty() ||
+            lower == "unknown" ||
+            lower.contains("bengal") ||
+            lower.contains("for arm") ||
+            lower.startsWith("qssi")
+    }
+
+    private fun readBluetoothPropName(): String? {
+        for (key in listOf("persist.sys.bt.name", "persist.vendor.bt.name", "ro.bluetooth.name")) {
+            val v = getSystemProperty(key)?.trim()
+            if (!v.isNullOrEmpty() && !v.equals("unknown", ignoreCase = true)) return v
+        }
+        return null
     }
 
     private fun readGlobalDeviceName(context: Context): String? = try {
