@@ -1,6 +1,9 @@
 package com.lifepro.smartvoice
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -9,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.lifepro.smartvoice.assistant.AssistantRoleHelper
+import com.lifepro.smartvoice.assistant.VoiceTriggerService
 import com.lifepro.smartvoice.databinding.FragmentSettingsBinding
 import com.lifepro.smartvoice.settings.SmartVoiceSettings
 import com.lifepro.smartvoice.telemetry.AppUpdater
@@ -76,6 +80,8 @@ class SettingsFragment : Fragment() {
                 binding.toggleTtsVoice.check(
                     if (voice == "male") R.id.btnVoiceMale else R.id.btnVoiceFemale
                 )
+                binding.switchFloating.isChecked = settings.floatingEnabled.first()
+                refreshPermissionCards()
             } finally {
                 isBindingState = false
             }
@@ -148,6 +154,23 @@ class SettingsFragment : Fragment() {
             }
         }
 
+        // Bật / tắt nút nổi (bong bóng) trên màn hình
+        binding.switchFloating.setOnCheckedChangeListener { _, checked ->
+            if (isBindingState) return@setOnCheckedChangeListener
+            val ctx = requireContext()
+            viewLifecycleOwner.lifecycleScope.launch {
+                settings.setFloatingEnabled(checked)
+                VoiceTriggerService.refreshBubble(ctx)
+                refreshPermissionCards()
+                if (checked && !canDrawOverlays(ctx)) {
+                    openOverlayPermissionSettings(ctx)
+                }
+            }
+        }
+        binding.btnGrantOverlay.setOnClickListener {
+            openOverlayPermissionSettings(requireContext())
+        }
+
         // Kiểm tra cập nhật OTA
         binding.btnCheckUpdate.setOnClickListener {
             Toast.makeText(requireContext(), "Đang kiểm tra bản mới...", Toast.LENGTH_SHORT).show()
@@ -159,10 +182,45 @@ class SettingsFragment : Fragment() {
 
     private fun refreshPermissionCards() {
         val b = _binding ?: return
-        val isDefault = try { AssistantRoleHelper.isAssistantDefault(requireContext()) } catch (_: Exception) { false }
+        val ctx = context ?: return
+        val isDefault = try { AssistantRoleHelper.isAssistantDefault(ctx) } catch (_: Exception) { false }
         b.tvAssistantPermanentStatus.text = if (isDefault) "● Đã chọn làm mặc định" else "● Chưa chọn (bấm phím vô-lăng có thể ra Gemini)"
         b.tvAssistantPermanentStatus.setTextColor(if (isDefault) 0xFF2E7D32.toInt() else 0xFFC62828.toInt())
         b.btnAssistantPermanent.text = if (isDefault) "Cài đặt" else "Thiết lập"
+
+        val hasOverlay = canDrawOverlays(ctx)
+        val floatingOn = b.switchFloating.isChecked
+        when {
+            !hasOverlay -> {
+                b.tvFloatingStatus.text = "● Cần cấp quyền Hiển thị trên ứng dụng khác"
+                b.tvFloatingStatus.setTextColor(0xFFC62828.toInt())
+                b.btnGrantOverlay.visibility = View.VISIBLE
+            }
+            floatingOn -> {
+                b.tvFloatingStatus.text = "● Đang hiện bong bóng ngoài màn hình"
+                b.tvFloatingStatus.setTextColor(0xFF2E7D32.toInt())
+                b.btnGrantOverlay.visibility = View.GONE
+            }
+            else -> {
+                b.tvFloatingStatus.text = "● Đang tắt"
+                b.tvFloatingStatus.setTextColor(0xFF64748B.toInt())
+                b.btnGrantOverlay.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun canDrawOverlays(ctx: android.content.Context): Boolean =
+        try { Settings.canDrawOverlays(ctx) } catch (_: Exception) { false }
+
+    private fun openOverlayPermissionSettings(ctx: android.content.Context) {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Exception) {
+            try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+        }
     }
 
     private fun updateTtsStatus() {
@@ -183,10 +241,12 @@ class SettingsFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         viewLifecycleOwner.lifecycleScope.launch {
-            val voice = SmartVoiceSettings(requireContext()).ttsVoice.first()
+            val ctx = context ?: return@launch
+            val voice = SmartVoiceSettings(ctx).ttsVoice.first()
             ttsManager?.applyVoice(voice)
             updateTtsStatus()
             refreshPermissionCards()
+            VoiceTriggerService.refreshBubble(ctx)
         }
     }
 
