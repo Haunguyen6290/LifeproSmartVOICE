@@ -59,28 +59,31 @@ class SettingsFragment : Fragment() {
         val settings = SmartVoiceSettings(requireContext())
         binding.tvAppVersion.text = "Phiên bản hiện tại: v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})"
 
-        // Tải cài đặt ban đầu
+        // Tải cài đặt ban đầu (đọc xong DataStore trước rồi mới gán UI đồng bộ để tránh nháy/nuốt chạm)
         viewLifecycleOwner.lifecycleScope.launch {
+            val nav = settings.defaultNavApp.first()
+            val music = settings.defaultMusicApp.first()
+            val ttsOn = settings.ttsEnabled.first()
+            val voice = settings.ttsVoice.first()
+            val floatingOn = settings.floatingEnabled.first()
+            val b = _binding ?: return@launch
             isBindingState = true
             try {
-                val nav = settings.defaultNavApp.first()
-                binding.toggleNavApp.check(
+                b.toggleNavApp.check(
                     when (nav) {
                         "vietmapLive" -> R.id.btnNavVietmap
                         "gofa" -> R.id.btnNavGofa
                         else -> R.id.btnNavGoogleMaps
                     }
                 )
-                val music = settings.defaultMusicApp.first()
-                binding.toggleMusicApp.check(
+                b.toggleMusicApp.check(
                     if (music == "mvtube") R.id.btnMusicMvtube else R.id.btnMusicYoutube
                 )
-                binding.switchTts.isChecked = settings.ttsEnabled.first()
-                val voice = settings.ttsVoice.first()
-                binding.toggleTtsVoice.check(
+                b.switchTts.isChecked = ttsOn
+                b.toggleTtsVoice.check(
                     if (voice == "male") R.id.btnVoiceMale else R.id.btnVoiceFemale
                 )
-                binding.switchFloating.isChecked = settings.floatingEnabled.first()
+                b.switchFloating.isChecked = floatingOn
                 refreshPermissionCards()
             } finally {
                 isBindingState = false
@@ -191,19 +194,19 @@ class SettingsFragment : Fragment() {
         val hasOverlay = canDrawOverlays(ctx)
         val floatingOn = b.switchFloating.isChecked
         when {
+            !floatingOn -> {
+                b.tvFloatingStatus.text = "● Đang tắt"
+                b.tvFloatingStatus.setTextColor(0xFF64748B.toInt())
+                b.btnGrantOverlay.visibility = View.GONE
+            }
             !hasOverlay -> {
                 b.tvFloatingStatus.text = "● Cần cấp quyền Hiển thị trên ứng dụng khác"
                 b.tvFloatingStatus.setTextColor(0xFFC62828.toInt())
                 b.btnGrantOverlay.visibility = View.VISIBLE
             }
-            floatingOn -> {
+            else -> {
                 b.tvFloatingStatus.text = "● Đang hiện bong bóng ngoài màn hình"
                 b.tvFloatingStatus.setTextColor(0xFF2E7D32.toInt())
-                b.btnGrantOverlay.visibility = View.GONE
-            }
-            else -> {
-                b.tvFloatingStatus.text = "● Đang tắt"
-                b.tvFloatingStatus.setTextColor(0xFF64748B.toInt())
                 b.btnGrantOverlay.visibility = View.GONE
             }
         }

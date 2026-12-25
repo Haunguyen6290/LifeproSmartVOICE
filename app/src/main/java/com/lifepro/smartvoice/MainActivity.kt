@@ -14,11 +14,11 @@ import com.lifepro.smartvoice.assistant.VoiceTriggerService
 import com.lifepro.smartvoice.telemetry.SupabaseTelemetry
 
 /**
- * V3.1.11 (Kiểu Kiki Auto): MainActivity là cửa TRONG SUỐT.
- * - Bất kỳ tín hiệu nào (phím vô-lăng, ASSIST, VOICE_ASSIST, VOICE_COMMAND, WEB_SEARCH,
- *   MAIN+DEFAULT, MAIN+LAUNCHER, null-intent) đều BẬT VOICE NGAY LẬP TỨC.
- * - Chỉ mở SettingsActivity khi: (1) bấm thông báo trên thanh trạng thái, (2) bấm nút ⚙️
- *   trên popup voice, hoặc (3) lần đầu cài đặt chưa cấp quyền Micro.
+ * V3.1.18+: MainActivity là cửa TRONG SUỐT.
+ * - Mở SettingsActivity (có ảnh khởi động) khi: (1) bấm icon app ngoài màn hình (MAIN+LAUNCHER),
+ *   (2) bấm thông báo trên thanh trạng thái, hoặc (3) lần đầu cài đặt chưa cấp quyền Micro.
+ * - Mọi tín hiệu phím vô-lăng (ASSIST, VOICE_ASSIST, VOICE_COMMAND, WEB_SEARCH,
+ *   ActivateActivity MAIN+DEFAULT, null-intent) đều BẬT VOICE NGAY LẬP TỨC.
  */
 class MainActivity : Activity() {
 
