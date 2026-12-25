@@ -187,9 +187,38 @@
             </intent-filter>
         </receiver>
 
-        <!-- V3.1.11: Đã gỡ VoiceInteractionService & LifeproVoiceRecognitionService (kiểu Kiki Auto)
-             để SmartVOICE không xuất hiện trong mục "Nhận dạng giọng nói" (tránh khách tích nhầm làm hỏng Google mic),
-             vẫn xuất hiện bình thường ở "Trợ lý kỹ thuật số mặc định" nhờ ACTION_ASSIST trên MainActivity. -->
+        <!-- V3.1.20: Khôi phục đầy đủ VoiceInteractionService + Session (như bản gốc v3.1.7)
+             để các xe/box gọi qua VoiceInteractionSession.onShow (Toyota Cross...) nhận phím vô-lăng ngay,
+             kết hợp song song với bộ Activity Intent-filter phía trên (Kia Seltos/Sonet...). -->
+        <service
+            android:name=".assistant.LifeproSmartVoiceInteractionService"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/voice_interaction_service" />
+        </service>
+
+        <service
+            android:name=".assistant.LifeproSmartVoiceInteractionSessionService"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionSessionService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".assistant.LifeproVoiceRecognitionService"
+            android:permission="android.permission.BIND_RECOGNITION_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

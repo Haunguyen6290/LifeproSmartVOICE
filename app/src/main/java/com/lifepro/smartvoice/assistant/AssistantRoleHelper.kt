@@ -20,17 +20,12 @@ object AssistantRoleHelper {
                 if (rm != null && rm.isRoleHeld(RoleManager.ROLE_ASSISTANT)) return true
             } catch (_: Exception) {}
         }
-        // V3.1.12: chỉ kiểm tra key "assistant" trỏ tới Activity còn tồn tại thật (bỏ "voice_interaction_service"
-        // để tránh báo xanh giả khi nâng cấp đè từ v3.1.7 vốn còn lưu chuỗi VoiceInteractionService cũ đã gỡ).
         try {
-            val v = Settings.Secure.getString(context.contentResolver, "assistant")
-            if (!v.isNullOrBlank()) {
-                val cn = android.content.ComponentName.unflattenFromString(v.trim())
-                if (cn != null && cn.packageName.equals(context.packageName, ignoreCase = true)) {
-                    @Suppress("DEPRECATION")
-                    context.packageManager.getActivityInfo(cn, 0)
-                    return true
-                }
+            val resolver = context.contentResolver
+            val pkg = context.packageName
+            for (key in listOf("assistant", "voice_interaction_service")) {
+                val v = Settings.Secure.getString(resolver, key) ?: continue
+                if (v.contains(pkg, ignoreCase = true)) return true
             }
         } catch (_: Exception) {}
         return false
