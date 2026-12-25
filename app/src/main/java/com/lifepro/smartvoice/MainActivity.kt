@@ -46,8 +46,9 @@ class MainActivity : Activity() {
             TriggerSignals.record("MainActivity", "$from act=$act cat=$cat comp=${it?.component?.flattenToShortString()} flags=0x${Integer.toHexString(it?.flags ?: 0)} notif=$fromNotif")
         } catch (_: Exception) {}
 
+        val isUserOpen = fromNotif || (Intent.ACTION_MAIN == act && it?.hasCategory(Intent.CATEGORY_LAUNCHER) == true)
         val hasMicPermission = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        if (fromNotif || !hasMicPermission) {
+        if (isUserOpen || !hasMicPermission) {
             try {
                 startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: Exception) {}
