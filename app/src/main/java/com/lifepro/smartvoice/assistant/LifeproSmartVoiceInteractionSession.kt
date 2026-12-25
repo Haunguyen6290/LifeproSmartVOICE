@@ -4,10 +4,15 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.service.voice.VoiceInteractionSession
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import com.lifepro.smartvoice.R
 import com.lifepro.smartvoice.diagnostics.VoiceTiming
 import com.lifepro.smartvoice.speech.AndroidSpeechRecognizer
 import com.lifepro.smartvoice.speech.SpeechResult
@@ -38,7 +43,28 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
         ).also { it.geminiApiKey = geminiApiKey }
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        // V3.1.21: ép theme trong suốt cho cửa sổ VoiceInteractionSession để không bao giờ hiện viền trắng quanh màn hình
+        try { setTheme(R.style.Theme_SmartVoice_Transparent) } catch (_: Exception) {}
+    }
+
+    private fun makeWindowFullyTransparent() {
+        try {
+            window?.window?.let { w ->
+                w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                w.decorView.setPadding(0, 0, 0, 0)
+                w.decorView.setBackgroundColor(Color.TRANSPARENT)
+                w.statusBarColor = Color.TRANSPARENT
+                w.navigationBarColor = Color.TRANSPARENT
+            }
+        } catch (_: Exception) {}
+    }
+
     override fun onCreateContentView(): View {
+        makeWindowFullyTransparent()
         try { TriggerSignals.init(context) } catch (_: Exception) {}
         android.util.Log.i("SmartVoice", "Session onCreateContentView")
         try { TriggerSignals.record("Session", "onCreateContentView ENTER") } catch (_: Exception) {}
@@ -65,6 +91,15 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
             VoiceSessionOverlayView(context).also {
                 overlay = it
                 it.setOnDismiss { try { TriggerSignals.record("Session", "tap ngoai -> hide") } catch (_: Exception) {}; try { hide() } catch (_: Exception) { try { finish() } catch (_: Exception) {} } }
+                it.setOnOpenSettings {
+                    try {
+                        context.startActivity(
+                            Intent(context, com.lifepro.smartvoice.SettingsActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (_: Exception) {}
+                    try { hide() } catch (_: Exception) { try { finish() } catch (_: Exception) {} }
+                }
                 // De phim vo-lang khi Session dang hien van tat duoc ke ca khi he thong khong goi lai onShow
                 it.isFocusable = true
                 it.isFocusableInTouchMode = true
@@ -117,12 +152,14 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
+        makeWindowFullyTransparent()
         android.util.Log.i("SmartVoice", "Session onShow flags=$showFlags")
         try { TriggerSignals.record("Session", "onShow flags=$showFlags") } catch (_: Exception) {}
 
         // HIỂN THỊ UI NGAY LẬP TỨC - không check, không delay
         // Nguyên tắc: Android gọi onShow() → UI phải hiện trong < 16ms để không bị nháy màn hình Cài đặt phía sau
         overlay?.bind(VoiceSessionUiState.Listening(statusHint = "Đang kết nối..."))
+        overlay?.playEnterAnimation()
         try { overlay?.requestFocus() } catch (_: Exception) {}
 
         // Cleanup session trước (nếu có)
@@ -153,6 +190,12 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
                 result = recognizer?.listen(
                     onPartial = { partial ->
                         overlay?.bind(VoiceSessionUiState.Listening(partial))
+                    },
+                    onReady = {
+                        overlay?.bind(VoiceSessionUiState.Listening(partialText = "", statusHint = ""))
+                    },
+                    onRms = { rms ->
+                        overlay?.setAudioLevel(rms)
                     }
                 )
             } catch (e: Exception) {
