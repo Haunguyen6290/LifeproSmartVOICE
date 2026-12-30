@@ -334,7 +334,7 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
             }
             override fun onError(error: Int) {
                 listening = false
-                if (error == SpeechRecognizer.ERROR_CLIENT) {
+                if (error == SpeechRecognizer.ERROR_CLIENT || error == SpeechRecognizer.ERROR_SERVER) {
                     boundExplicitComponent?.let { failedComponents.add("${it.packageName}/${it.className}") }
                 }
                 if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
@@ -374,9 +374,11 @@ class AndroidSpeechRecognizer(private val context: Context) : SpeechRecognizerEn
     }
 
     companion object {
+        // V3.1.22: ưu tiên com.google.android.tts (dịch vụ nhẹ, kêu "tút" nhanh trên Android 12-16)
+        // trước com.google.android.googlequicksearchbox (app Google nặng).
         private val PREFERRED_PACKAGES = listOf(
-            "com.google.android.googlequicksearchbox",
-            "com.google.android.tts"
+            "com.google.android.tts",
+            "com.google.android.googlequicksearchbox"
         )
         private const val LOW_PRIORITY_PACKAGE = "com.google.android.as"
 

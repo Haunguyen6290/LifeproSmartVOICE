@@ -24,10 +24,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // Gửi telemetry lên Supabase (chỉ lần đầu tiên, ngầm, không hiện gì)
-        try { SupabaseTelemetry.sendIfNeeded(this) } catch (_: Exception) {}
-        try { VoiceTriggerService.start(this) } catch (_: Exception) {}
+        // V3.1.22: ưu tiên 0ms cho đường nóng phím vô-lăng; không gọi telemetry / startService trước khi mở mic
         handle(intent, "onCreate")
     }
 
@@ -49,6 +46,8 @@ class MainActivity : Activity() {
         val isUserOpen = fromNotif || (Intent.ACTION_MAIN == act && it?.hasCategory(Intent.CATEGORY_LAUNCHER) == true)
         val hasMicPermission = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (isUserOpen || !hasMicPermission) {
+            try { SupabaseTelemetry.sendIfNeeded(this) } catch (_: Exception) {}
+            try { VoiceTriggerService.start(this) } catch (_: Exception) {}
             try {
                 startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: Exception) {}

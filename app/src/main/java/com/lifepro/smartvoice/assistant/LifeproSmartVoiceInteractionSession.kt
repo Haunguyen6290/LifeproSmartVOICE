@@ -32,6 +32,7 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
     private var dismissReceiver: BroadcastReceiver? = null
     private var triggerWhileShowingReceiver: BroadcastReceiver? = null
     private var sessionActive = false
+    private var claimedGate = false
     @Volatile private var lastRealShowAt = 0L
     private val pipeline: VoicePipeline by lazy {
         VoicePipeline(
@@ -152,42 +153,55 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
-        makeWindowFullyTransparent()
         android.util.Log.i("SmartVoice", "Session onShow flags=$showFlags")
         try { TriggerSignals.record("Session", "onShow flags=$showFlags") } catch (_: Exception) {}
 
-        // HIỂN THỊ UI NGAY LẬP TỨC - không check, không delay
-        // Nguyên tắc: Android gọi onShow() → UI phải hiện trong < 16ms để không bị nháy màn hình Cài đặt phía sau
+        // V3.1.22: Nếu đã có quyền Overlay -> uỷ quyền về ĐÚNG 1 CỬA VoiceDispatcher + warmRecognizer
+        // đã làm nóng sẵn (kêu "tút" tức thì như v3.1.7, chống tranh mic, không bao giờ có viền trắng).
+        if (VoiceOverlayManager.canDrawOverlay(context)) {
+            try { TriggerSignals.record("Session", "uỷ quyền 1 cửa -> VoiceDispatcher (warmRecognizer)") } catch (_: Exception) {}
+            try { VoiceDispatcher.request(context, "VoiceInteractionSession") } catch (_: Exception) {}
+            try { hide() } catch (_: Exception) { try { finish() } catch (_: Exception) {} }
+            return
+        }
+
+        // Fallback hiếm gặp (chưa cấp quyền Overlay): vẫn chống tranh mic và giữ nóng recognizer/TTS
+        try { VoiceGate.init(context) } catch (_: Exception) {}
+        if (VoiceDispatcher.isShowing() || !VoiceGate.tryClaim("Session")) {
+            try { TriggerSignals.record("Session", "đang có phiên khác -> bỏ qua để tránh tranh mic") } catch (_: Exception) {}
+            try { hide() } catch (_: Exception) { try { finish() } catch (_: Exception) {} }
+            return
+        }
+        claimedGate = true
+
+        makeWindowFullyTransparent()
         overlay?.bind(VoiceSessionUiState.Listening(statusHint = "Đang kết nối..."))
         overlay?.playEnterAnimation()
         try { overlay?.requestFocus() } catch (_: Exception) {}
 
-        // Cleanup session trước (nếu có)
-        try { recognizer?.destroy() } catch (_: Exception) {}
-        try { tts?.shutdown() } catch (_: Exception) {}
-
-        // Đánh dấu session đang hoạt động
+        // Giữ nóng recognizer & TTS xuyên suốt các lần bấm (không destroy/tạo lạnh mỗi lần)
+        try { recognizer?.cancel() } catch (_: Exception) {}
         sessionActive = true
 
-        // Init TTS
-        tts = TtsManager(context).also { mgr ->
-            scope.launch {
-                try {
-                    val voice = com.lifepro.smartvoice.settings.SmartVoiceSettings(context).ttsVoice.first()
-                    mgr.init(voice)
-                } catch (_: Exception) {
-                    try { mgr.init("female") } catch (_: Exception) {}
+        if (tts == null) {
+            tts = TtsManager(context).also { mgr ->
+                scope.launch {
+                    try {
+                        val voice = com.lifepro.smartvoice.settings.SmartVoiceSettings(context).ttsVoice.first()
+                        mgr.init(voice)
+                    } catch (_: Exception) {
+                        try { mgr.init("female") } catch (_: Exception) {}
+                    }
                 }
             }
         }
 
-        // Bắt đầu nghe
-        recognizer = AndroidSpeechRecognizer(context)
+        val rec = recognizer ?: AndroidSpeechRecognizer(context).also { recognizer = it }
         val listenStart = VoiceTiming.beginListen()
         scope.launch {
             var result: SpeechResult? = null
             try {
-                result = recognizer?.listen(
+                result = rec.listen(
                     onPartial = { partial ->
                         overlay?.bind(VoiceSessionUiState.Listening(partial))
                     },
@@ -205,7 +219,6 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
             val listenMs = VoiceTiming.endListen(listenStart)
             android.util.Log.i("SmartVoice", "listen result=$result listenMs=${listenMs}ms")
 
-            // Xử lý kết quả - GIỮ NGUYÊN pipeline (mở app, AI, action...)
             pipeline.handleSpeechResult(result)
         }
     }
@@ -223,12 +236,20 @@ class LifeproSmartVoiceInteractionSession(context: Context) : VoiceInteractionSe
         try { TriggerSignals.record("Session", "onHide active=$sessionActive") } catch (_: Exception) {}
         super.onHide()
         sessionActive = false
+        if (claimedGate) {
+            claimedGate = false
+            try { VoiceGate.release() } catch (_: Exception) {}
+        }
         try { recognizer?.cancel() } catch (_:Exception) {}
     }
     override fun onDestroy() {
         try { TriggerSignals.record("Session", "onDestroy active=$sessionActive") } catch (_: Exception) {}
         super.onDestroy()
         sessionActive = false
+        if (claimedGate) {
+            claimedGate = false
+            try { VoiceGate.release() } catch (_: Exception) {}
+        }
         dismissReceiver?.let { try { context.unregisterReceiver(it) } catch (_:Exception) {} }
         dismissReceiver = null
         triggerWhileShowingReceiver?.let { try { context.unregisterReceiver(it) } catch (_:Exception) {} }

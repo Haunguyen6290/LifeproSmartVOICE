@@ -32,16 +32,16 @@ class AndroidSpeechRecognizerTest {
     }
 
     @Test
-    fun selectExternalService_prefersGoogleSearchThenTtsThenOtherBeforeAs() {
+    fun selectExternalService_prefersGoogleTtsThenSearchThenOtherBeforeAs() {
         val gsa = RecognitionServiceCandidate("com.google.android.googlequicksearchbox", "com.google.Voice", true, true)
         val tts = RecognitionServiceCandidate("com.google.android.tts", "com.google.TtsVoice", true, true)
         val asi = RecognitionServiceCandidate("com.google.android.as", "com.google.AsVoice", true, true)
         val other = RecognitionServiceCandidate("com.other.voice", "com.other.Voice", true, true)
 
-        assertEquals(gsa, AndroidSpeechRecognizer.selectExternalService(ownPkg, listOf(asi, other, tts, gsa)))
-        assertEquals(tts, AndroidSpeechRecognizer.selectExternalService(ownPkg, listOf(asi, other, tts, gsa), excluded = setOf(gsa.componentKey)))
-        assertEquals(other, AndroidSpeechRecognizer.selectExternalService(ownPkg, listOf(asi, other, tts, gsa), excluded = setOf(gsa.componentKey, tts.componentKey)))
-        assertEquals(asi, AndroidSpeechRecognizer.selectExternalService(ownPkg, listOf(asi, other, tts, gsa), excluded = setOf(gsa.componentKey, tts.componentKey, other.componentKey)))
+        assertEquals(tts, AndroidSpeechRecognizer.selectExternalService(ownPkg, listOf(asi, other, gsa, tts)))
+        assertEquals(gsa, AndroidSpeechRecognizer.selectExternalService(ownPkg, listOf(asi, other, gsa, tts), excluded = setOf(tts.componentKey)))
+        assertEquals(other, AndroidSpeechRecognizer.selectExternalService(ownPkg, listOf(asi, other, gsa, tts), excluded = setOf(tts.componentKey, gsa.componentKey)))
+        assertEquals(asi, AndroidSpeechRecognizer.selectExternalService(ownPkg, listOf(asi, other, gsa, tts), excluded = setOf(tts.componentKey, gsa.componentKey, other.componentKey)))
     }
 
     @Test
