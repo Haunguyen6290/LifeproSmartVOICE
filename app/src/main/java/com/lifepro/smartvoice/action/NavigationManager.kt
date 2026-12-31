@@ -19,8 +19,12 @@ class NavigationManager(private val context: Context) {
         // V2.6.5: BỎ RESET_TASK_IF_NEEDED. Cờ này là cờ của launcher: khi task Maps đã tồn tại (widget/chạy ngầm)
         // Android chỉ kéo task cũ lên và NUỐT intent mới -> Maps mở ra nhưng không nhận điểm đến.
         private const val MAPS_FLAGS = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        private const val MAPS_RETRY_FLAGS = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        private const val MAPS_RETRY_DELAY_MS = 950L
         private const val TAG = "SmartVoiceNav"
         private const val GEOCODE_TIMEOUT_MS = 4000L
+        private val mapsHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        private val mapsRetryToken = Any()
         private val geocodeCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Double, Double>>()
     }
 
@@ -81,17 +85,15 @@ class NavigationManager(private val context: Context) {
                     }
                 }
                 candidates += "geo:0,0?q=$encoded"
-                // V2.6.7: Maps đang chìm dưới app khác thì lần gửi đầu chỉ kéo Maps lên, lệnh bị nuốt.
-                // Ghi lại Maps có đang trên cùng không để quyết định có gửi lần 2 hay không.
-                val wasOnTop = com.lifepro.smartvoice.assistant.ForegroundTracker.isOnTop(pkg)
-                // Thu tung URI voi dung package truoc (khong qua resolveActivity de tranh queries chan)
+                // V3.1.23: Maps trên box hay nằm trong widget/chạy ngầm nên lần gửi đầu chỉ kéo Maps lên và bị nuốt lệnh.
+                // Không còn Accessibility/ForegroundTracker nữa -> luôn gửi lại đúng 1 lần sau ~950ms (SINGLE_TOP).
                 for (uri in candidates) {
                     try {
                         val i = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply {
                             addFlags(MAPS_FLAGS)
                             setPackage(pkg)
                         }
-                        startForeground(i); afterMapsLaunch(uri, pkg, pkg, wasOnTop)
+                        startForeground(i); afterMapsLaunch(uri, pkg)
                         return ActionResult.Success
                     } catch (e: Exception) { navLog("lỗi gửi uri=$uri pkg=$pkg: ${e.message}") }
                 }
@@ -101,7 +103,7 @@ class NavigationManager(private val context: Context) {
                         val i = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply {
                             addFlags(MAPS_FLAGS)
                         }
-                        startForeground(i); afterMapsLaunch(uri, null, pkg, wasOnTop); return ActionResult.Success
+                        startForeground(i); afterMapsLaunch(uri, null); return ActionResult.Success
                     } catch (_: Exception) {}
                 }
                 releaseOverlayLater()
@@ -136,39 +138,28 @@ class NavigationManager(private val context: Context) {
     }
 
     /**
-     * V2.6.7: sau lần gửi đầu. Khi không biết Maps có trên cùng không (wasOnTop==null, accessibility tắt)
-     * thì chỉ gửi 1 lần, không retry để tránh dội đôi.
+     * V3.1.23: sau lần gửi đầu, luôn gửi lại đúng 1 lần sau 950ms (FLAG_ACTIVITY_SINGLE_TOP)
+     * để Google Maps đã lên display 0 nhận trọn lệnh dẫn đường/chỉ đường.
+     * - Hủy retry cũ bằng mapsRetryToken nếu có lệnh dẫn đường mới chồng lên.
+     * - Không tự dismiss overlay mù ở đây: VoicePipeline.onFinished(2000) sẽ tự đóng an toàn theo sessionId
+     *   (2000ms > 950ms, đảm bảo Android 14-16 không chặn lần gửi 2).
      */
-    private fun afterMapsLaunch(uri: String, sendPkg: String?, mapsPkg: String, wasOnTop: Boolean?) {
-        navLog("gửi lần 1 uri=$uri mapsTrênCùng=${wasOnTop ?: "không rõ"}")
-        if (wasOnTop == true) { releaseOverlayLater(); return }
-        if (wasOnTop == null) { releaseOverlayLater(); return }
-        val h = handler
-        fun resend(attempt: Int) {
-            val onTop = com.lifepro.smartvoice.assistant.ForegroundTracker.isOnTop(mapsPkg)
-            // Lần 2 luôn gửi; lần 3 chỉ gửi khi đã biết chắc Maps đang trên cùng (tránh gửi dồn khi không rõ)
-            if (attempt == 3 && onTop != true) { navLog("bỏ lần 3, mapsTrênCùng=${onTop ?: "không rõ"}"); return }
+    private fun afterMapsLaunch(uri: String, sendPkg: String?) {
+        navLog("gửi lần 1 uri=$uri")
+        mapsHandler.removeCallbacksAndMessages(mapsRetryToken)
+        val retryAt = android.os.SystemClock.uptimeMillis() + MAPS_RETRY_DELAY_MS
+        mapsHandler.postAtTime({
             try {
                 val i = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    addFlags(MAPS_RETRY_FLAGS)
                     if (sendPkg != null) setPackage(sendPkg)
                 }
                 startForeground(i)
-                navLog("gửi lần $attempt, mapsTrênCùng=${onTop ?: "không rõ"}")
-            } catch (e: Exception) { navLog("gửi lần $attempt lỗi: ${e.message}") }
-        }
-        h.postDelayed({
-            val onTop = com.lifepro.smartvoice.assistant.ForegroundTracker.isOnTop(mapsPkg)
-            resend(2)
-            // Lúc 800ms mà Maps chưa lên hẳn (máy chậm/mở nguội) thì thử thêm lần nữa
-            if (onTop != true) h.postDelayed({ resend(3) }, 800)
-        }, 800)
-        // Giữ overlay qua cả lần gửi lại (Android 15 cần app còn hiển thị mới được mở Activity)
-        h.postDelayed({
-            try { com.lifepro.smartvoice.assistant.VoiceOverlayManager.dismiss() } catch (_: Exception) {}
-            try { com.lifepro.smartvoice.assistant.VoiceVisibility.isShowing = false } catch (_: Exception) {}
-            try { com.lifepro.smartvoice.assistant.VoiceGate.release() } catch (_: Exception) {}
-        }, 1900)
+                navLog("gửi lần 2 (${MAPS_RETRY_DELAY_MS}ms) uri=$uri")
+            } catch (e: Exception) {
+                navLog("gửi lần 2 lỗi: ${e.message}")
+            }
+        }, mapsRetryToken, retryAt)
     }
 
     // Gỡ overlay/gate sau khi Maps đã lên, thay vì gỡ trước (Android 15 chặn mở Activity khi app không hiển thị).
